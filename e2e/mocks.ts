@@ -964,6 +964,7 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
     if (!state.order.payment) return;
     state.order.payment.activePayment = {
       paymentId: result.paymentId, method: result.method, kind: result.kind, status: 'pending', checkoutUrl: result.checkoutUrl, canChange: true,
+      ...(result.instructions ? { instructions: result.instructions, referenceMessage: result.referenceMessage ?? null, settlementAmount: result.settlementAmount ?? null, settlementCurrency: result.settlementCurrency ?? null } : {}),
     };
     if (result.crypto) {
       state.order.cryptoPayments = [{
@@ -1356,6 +1357,16 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
           const hosted: SelectPaymentResult = { paymentId: 9003, method: chosen.method, kind: 'gateway', status: 'pending', checkoutUrl, crypto: null };
           applySelection(selection, hosted);
           await envelope(route, hosted);
+          return;
+        }
+        if (chosen?.type === 'offline') {
+          // A bank transfer: attached like the rest, answering the account details and the shop's reference wording.
+          const bank: SelectPaymentResult = {
+            paymentId: 9004, method: chosen.method, kind: 'other', status: 'pending', checkoutUrl: null, crypto: null,
+            instructions: chosen.details ?? {}, referenceMessage: chosen.referenceMessage ?? null, settlementAmount: null, settlementCurrency: null,
+          };
+          applySelection(selection, bank);
+          await envelope(route, bank);
           return;
         }
         const result: SelectPaymentResult = {

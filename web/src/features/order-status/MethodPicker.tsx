@@ -12,10 +12,10 @@ import { ContactLinks } from '@/components/ContactLinks.tsx';
 import { errorMessage } from '@/lib/errors.ts';
 import { methodName } from '@/lib/method-name.ts';
 import { orderChatMessage } from '@/lib/chat-links.ts';
-import { formatAmountPlain, formatMoney } from '@/lib/format.ts';
+import { formatMoney } from '@/lib/format.ts';
 import { chargedIn, chargedInFor } from '@/lib/charged-in.ts';
 import { CryptoComboPicker, type CryptoCombo } from '@/features/checkout/CryptoComboPicker.tsx';
-import { CopyRow } from '@/features/order-status/CopyRow.tsx';
+import { TransferDetails } from '@/features/order-status/TransferDetails.tsx';
 import { invalidateOrderGone } from '@/features/order-status/order-gone.ts';
 import { orderPaymentKey, paymentOptionsKey } from '@/features/order-status/queries.ts';
 import {
@@ -25,7 +25,7 @@ import {
   type SettlementQuote,
 } from '@/features/order-status/payment-state.ts';
 import type { PaymentMethod } from '@/types/checkout.ts';
-import type { PublicOrder } from '@/types/public-order.ts';
+import type { PublicOrder, SelectPaymentResult } from '@/types/public-order.ts';
 import { useText, type TextApi } from '@/text/runtime.tsx';
 import { comboPhrase } from '@/features/checkout/crypto-groups.ts';
 import classes from '@/features/order-status/OrderStatus.module.css';
@@ -44,9 +44,9 @@ export interface MethodPickerProps {
  *  - a hosted checkout only creates the payment; the page then shows "Finish
  *    your payment", whose button is what opens the processor;
  *  - crypto opens its coin/network combos, and the payment appears on this page;
- *  - a bank transfer opens its details. It is not created here: the backend
- *    refuses every manual gateway on the payment-method route, so offering to
- *    "select" one would be a guaranteed error. The details are the answer.
+ *  - a bank transfer is attached like the others (the backend accepts manual gateways on the payment-method
+ *    route), then its details open here. Once the order refetches they live in the payment face
+ *    (`active.kind === 'other'`), so a reload shows them too.
  */
 export function MethodPicker({ order, reference }: MethodPickerProps) {
   const queryClient = useQueryClient();
@@ -142,7 +142,18 @@ export function MethodPicker({ order, reference }: MethodPickerProps) {
   const onPick = (method: PaymentMethod) => {
     if (busy) return;
     const combos = method.cryptoOptions ?? [];
-    if (combos.length > 0 || isManual(method)) {
+    if (isManual(method)) {
+      setCombo(null);
+      if (open === method.method) {
+        setOpen(null);
+        return;
+      }
+      // Attach the transfer first (re-picking the same one returns the existing payment), then show its details.
+      setOpen(null);
+      select.mutate({ method: method.method }, { onSuccess: () => setOpen(method.method) });
+      return;
+    }
+    if (combos.length > 0) {
       setCombo(null);
       setOpen((current) => (current === method.method ? null : method.method));
       return;
@@ -159,6 +170,8 @@ export function MethodPicker({ order, reference }: MethodPickerProps) {
           // whole-width control; the first method the shop offers is the one to press, so it is the filled one.
           const opensHere = combos.length > 0 || isManual(method);
           const expanded = open === method.method;
+          // What attaching this very method just returned: the most specific source for its details.
+          const result = select.data && select.variables?.method === method.method ? select.data : null;
           const inFlight = busy && select.variables?.method === method.method;
           // Only a row that opens a hosted checkout may say so. A static-crypto
           // submit is in flight on the row too, but the drawer's own button is
@@ -180,6 +193,7 @@ export function MethodPicker({ order, reference }: MethodPickerProps) {
                 onClick={() => onPick(method)}
                 disabled={busy}
                 aria-expanded={opensHere ? expanded : undefined}
+                aria-current={activeOf(order, method) ? 'true' : undefined}
                 aria-busy={inFlight || undefined}
                 data-sf-part="button"
                 data-variant={index === 0 ? 'filled' : 'default'}
@@ -244,9 +258,11 @@ export function MethodPicker({ order, reference }: MethodPickerProps) {
               {expanded && isManual(method) ? (
                 <div className={classes.methodDrawer}>
                   <TransferDetails
-                    method={method}
+                    heading={t('order.method.transferHead', { method: methodName(method) })}
+                    details={result?.instructions ?? method.details}
                     reference={order.reference}
-                    settlement={settlementQuote(order, method)}
+                    settlement={transferSettlement(order, method, result)}
+                    referenceMessage={result?.referenceMessage ?? activeOf(order, method)?.referenceMessage ?? method.referenceMessage}
                   />
                 </div>
               ) : null}
@@ -270,50 +286,15 @@ function comboLabel(t: TextApi['t'], options: PaymentMethod['cryptoOptions'], co
   return match ? comboPhrase(t, match) : combo.coin.toUpperCase();
 }
 
-/**
- * A bank transfer's details. These come from the payment-options response —
- * the public order view carries no instructions — and are shown as copy rows,
- * because every one of them has to be typed into a banking app. When the account
- * settles in another currency than the shop's, the amount to send is quoted in
- * that currency: shown with its symbol, copied as the bare number an amount
- * field accepts.
- */
-function TransferDetails({
-  method,
-  reference,
-  settlement,
-}: {
-  method: PaymentMethod;
-  reference: string;
-  settlement: SettlementQuote | null;
-}) {
-  const { t } = useText();
-  const details = Object.entries(method.details ?? {});
+const activeOf = (order: PublicOrder, method: PaymentMethod) => {
+  const active = order.payment?.activePayment;
+  return active && active.method === method.method && active.status === 'pending' ? active : null;
+};
 
-  return (
-    <>
-      <p className={classes.drawerHead}>{t('order.method.transferHead', { method: methodName(method) })}</p>
-      {details.length > 0 ? (
-        <>
-          {details.map(([label, value]) => (
-            <CopyRow key={label} label={label} value={value} />
-          ))}
-          {settlement ? (
-            <CopyRow
-              label={t('order.crypto.amountToSend')}
-              value={formatMoney(settlement.amount, settlement.currency)}
-              copyValue={formatAmountPlain(settlement.amount, settlement.currency)}
-            />
-          ) : null}
-          <CopyRow label={t('order.method.paymentReference')} value={reference} />
-          <p className={classes.txidBlurb}>{t('order.method.transferBlurb')}</p>
-        </>
-      ) : (
-        <p className={classes.txidBlurb}>{t('order.method.noDetails', { reference })}</p>
-      )}
-      <div className={classes.chatLinks}>
-        <ContactLinks prefill={orderChatMessage(reference)} />
-      </div>
-    </>
-  );
+/** The settlement quote from the select response when it has one, else the order's pending payment's. */
+function transferSettlement(order: PublicOrder, method: PaymentMethod, result: SelectPaymentResult | null): SettlementQuote | null {
+  if (result?.settlementAmount != null && result.settlementCurrency) {
+    return { amount: result.settlementAmount, currency: result.settlementCurrency };
+  }
+  return settlementQuote(order, method);
 }

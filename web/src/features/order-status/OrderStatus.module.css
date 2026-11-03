@@ -979,3 +979,14 @@
     transition: none;
   }
 }
+
+/* The shop's own wording for what to put on a bank transfer: the instruction itself, so it reads as body text
+   rather than a muted footnote, and its line breaks are the shop's. */
+.referenceMessage {
+  margin: 0.2rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--sf-text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

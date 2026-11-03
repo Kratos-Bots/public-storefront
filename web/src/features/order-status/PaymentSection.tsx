@@ -5,11 +5,13 @@ import { formatDateTime, formatMoney } from '@/lib/format.ts';
 import { chargedInFromPayment } from '@/lib/charged-in.ts';
 import { CryptoPaymentCard } from '@/features/order-status/CryptoPaymentCard.tsx';
 import { MethodPicker } from '@/features/order-status/MethodPicker.tsx';
+import { TransferDetails } from '@/features/order-status/TransferDetails.tsx';
 import { visibleCryptoPayments } from '@/features/order-status/payment-state.ts';
 import { usePartnerPendingPhase } from '@/features/order-status/partner-pending.ts';
-import { orderPaymentKey } from '@/features/order-status/queries.ts';
+import { orderPaymentKey, paymentOptionsKey } from '@/features/order-status/queries.ts';
 import { FADE } from '@/lib/motion.ts';
 import { isTelegramWebApp, openExternalLink } from '@/lib/telegram-webapp.ts';
+import type { PaymentMethod } from '@/types/checkout.ts';
 import type { PublicOrder } from '@/types/public-order.ts';
 import { useText } from '@/text/runtime.tsx';
 import classes from '@/features/order-status/OrderStatus.module.css';
@@ -35,6 +37,7 @@ export function PaymentSection({ order, reference, methodName }: PaymentSectionP
   // is about to be replaced.
   const [changing, setChanging] = useState(false);
   const { t } = useText();
+  const queryClient = useQueryClient();
 
   const active = payment?.activePayment ?? null;
   // Which payment the face is about. A new one (created, or switched to) closes the change panel, and only then:
@@ -76,6 +79,10 @@ export function PaymentSection({ order, reference, methodName }: PaymentSectionP
   // A payment the shopper chose is being created with the warehouse's partner: nothing to pick, nothing to open yet.
   const preparing = payment.partnerPending === true && !active;
   const picking = payment.canPay && !preparing && (!active || (active.kind === 'gateway' && !hostedUsable));
+  // The method list's message is the fallback for the payment's own; it is only there if the picker was shown.
+  const listedReferenceMessage = active
+    ? queryClient.getQueryData<PaymentMethod[]>(paymentOptionsKey(reference))?.find((m) => m.method === active.method)?.referenceMessage ?? null
+    : null;
   const charged = chargedInFromPayment(active, order.currency);
   const chargedLine = charged ? (
     <p className={classes.faceNote} data-testid="charged-in">
@@ -135,6 +142,19 @@ export function PaymentSection({ order, reference, methodName }: PaymentSectionP
         <section className={classes.face} aria-label={t('order.payment.ariaLabel')}>
           <h3 className={classes.faceTitle} tabIndex={-1} data-face-title>{t('order.payment.pendingTitle')}</h3>
           {methodName ? <p className={classes.faceLead}><span className={classes.faceMethod}>{t('order.payment.payingWith', { method: methodName })}</span></p> : null}
+          {active.instructions && Object.keys(active.instructions).length > 0 ? (
+            // A bank transfer: the details come with the payment, so a reload (or a checkout that chose one) shows them.
+            <TransferDetails
+              details={active.instructions}
+              reference={reference}
+              settlement={
+                active.settlementAmount != null && active.settlementCurrency
+                  ? { amount: active.settlementAmount, currency: active.settlementCurrency }
+                  : null
+              }
+              referenceMessage={active.referenceMessage ?? listedReferenceMessage}
+            />
+          ) : null}
           {chargedLine}
           <p className={classes.faceNote}>{t('order.payment.pendingNote')}</p>
         </section>

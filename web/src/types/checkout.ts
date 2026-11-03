@@ -18,6 +18,8 @@ export interface PaymentMethod {
   fee: number; chargeTotal: number; cryptoOptions?: CryptoOption[];
   /** Partner scope only: what the shopper is charged, in the partner's currency. */
   chargeCurrency?: string; settlementTotal?: number;
+  /** Bank transfers only: the shop's own wording for what to put on the transfer. Null/absent = use the order reference. */
+  referenceMessage?: string | null;
 }
 export type PaymentMethodsUnavailable = 'partner_unreachable' | 'partner_not_ready' | 'rate_unavailable';
 export interface Quote {
@@ -50,7 +52,7 @@ export interface CheckoutInput {
 export type CheckoutPayment =
   | { type: 'none' }
   | { type: 'checkout_url'; paymentId: number; method: string; amount: number; url: string; settlementAmount?: number | null; settlementCurrency?: string | null }
-  | { type: 'manual'; paymentId: number; method: string; displayName: string; amount: number; instructions: Record<string, string>; settlementAmount?: number | null; settlementCurrency?: string | null }
+  | { type: 'manual'; paymentId: number; method: string; displayName: string; amount: number; instructions: Record<string, string>; settlementAmount?: number | null; settlementCurrency?: string | null; referenceMessage?: string | null }
   | { type: 'crypto'; paymentId: number; method: string; coin: string; network: string; coinLabel: string; networkLabel: string; address: string; coinAmount: string; fiatAmount: number; qrData: string; walletLinks: Array<{ label: string; url: string }>; settlementAmount?: number | null; settlementCurrency?: string | null }
   /** The payment is being created with a dropship partner; the order's payment view carries `partnerPending` until it exists. */
   | { type: 'partner_pending'; method: string; coin?: string; network?: string };

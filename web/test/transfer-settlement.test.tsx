@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PaymentMethod } from '@/types/checkout.ts';
 import type { ActivePayment, PublicOrder } from '@/types/public-order.ts';
@@ -13,7 +13,7 @@ vi.mock('@/app/settings.ts', () => ({
   useSettings: () => ({ brand: { links: { whatsapp: null, telegram: null } } }),
 }));
 
-import { fetchOrderPaymentOptions } from '@/api/orders.ts';
+import { fetchOrderPaymentOptions, selectOrderPaymentMethod } from '@/api/orders.ts';
 import { formatAmountPlain } from '@/lib/format.ts';
 import { settlementQuote } from '@/features/order-status/payment-state.ts';
 import { MethodPicker } from '@/features/order-status/MethodPicker.tsx';
@@ -94,8 +94,14 @@ describe('MethodPicker bank transfer details', () => {
     vi.clearAllMocks();
   });
 
-  async function openBankTransfer(o: PublicOrder) {
-    vi.mocked(fetchOrderPaymentOptions).mockResolvedValue([card, bank]);
+  const attached = {
+    paymentId: 7, method: 'uk_bank_transfer', kind: 'other' as const, status: 'pending', checkoutUrl: null, crypto: null,
+    instructions: bank.details, referenceMessage: null as string | null, settlementAmount: null, settlementCurrency: null,
+  };
+
+  async function openBankTransfer(o: PublicOrder, methods: PaymentMethod[] = [card, bank], result: Partial<typeof attached> = {}) {
+    vi.mocked(fetchOrderPaymentOptions).mockResolvedValue(methods);
+    vi.mocked(selectOrderPaymentMethod).mockResolvedValue({ ...attached, ...result });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -103,7 +109,48 @@ describe('MethodPicker bank transfer details', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: /UK Bank Transfer/ }));
+    await screen.findByText('Account name');
   }
+
+  it('attaches the transfer through the payment-method route when picked', async () => {
+    await openBankTransfer(order(null));
+    expect(selectOrderPaymentMethod).toHaveBeenCalledWith('AB12CD', { method: 'uk_bank_transfer' });
+  });
+
+  it('shows the order reference and its blurb when there is no reference message', async () => {
+    await openBankTransfer(order(null), [card, bank], { referenceMessage: null });
+    expect(screen.getByText('Payment reference')).toBeInTheDocument();
+    expect(screen.getByText(/Use the order reference so we can match your transfer/)).toBeInTheDocument();
+    expect(screen.queryByTestId('reference-message')).not.toBeInTheDocument();
+  });
+
+  it('replaces the reference row and blurb with the reference message, line breaks kept', async () => {
+    await openBankTransfer(order(null), [card, bank], { referenceMessage: 'Use your surname.\nNothing else.' });
+    const message = screen.getByTestId('reference-message');
+    expect(message).toHaveTextContent('Use your surname. Nothing else.');
+    expect(message.textContent).toBe('Use your surname.\nNothing else.');
+    expect(screen.queryByText('Payment reference')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Use the order reference so we can match/)).not.toBeInTheDocument();
+  });
+
+  it('falls back to the method list’s message when the select response has none', async () => {
+    await openBankTransfer(order(null), [card, { ...bank, referenceMessage: 'From the list' }], { referenceMessage: null });
+    expect(screen.getByTestId('reference-message')).toHaveTextContent('From the list');
+  });
+
+  it('does not open the details when the attach fails', async () => {
+    vi.mocked(fetchOrderPaymentOptions).mockResolvedValue([card, bank]);
+    vi.mocked(selectOrderPaymentMethod).mockRejectedValue(new Error('nope'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MethodPicker order={order(null)} reference="AB12CD" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /UK Bank Transfer/ }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.queryByText('Account name')).not.toBeInTheDocument();
+  });
 
   it('shows the amount to send, in the settlement currency, before the reference', async () => {
     await openBankTransfer(order(active()));
