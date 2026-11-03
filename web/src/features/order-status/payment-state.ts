@@ -161,9 +161,8 @@ export function methodNote(method: PaymentMethod, currency: string): string | nu
 }
 
 /**
- * A manual bank transfer can't be started from this page: the backend refuses
- * every manual gateway on the payment-method route, so the
- * picker shows the transfer details instead of creating a payment.
+ * A manual bank transfer (UK bank, SEPA, ACH...): the gateway type is `offline`. Picking one attaches it like any
+ * other method; the customer then sends the money themselves, so it opens bank details rather than a checkout.
  */
 export function isManual(method: PaymentMethod): boolean {
   return method.type === 'offline';

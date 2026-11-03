@@ -95,6 +95,10 @@ export interface ActivePayment {
    *  backends that predate the quote. */
   settlementAmount?: number | null;
   settlementCurrency?: string | null;
+  /** Manual bank payments only: the account details (label to value) and the shop's wording for the transfer
+   *  reference. Null or absent otherwise, and on a backend that predates them. */
+  instructions?: Record<string, string> | null;
+  referenceMessage?: string | null;
 }
 
 export type CancelBlockedBy = 'paid' | 'bank_transfer' | 'crypto_submitted';
@@ -131,4 +135,9 @@ export type CryptoTxidVerification = 'confirmed' | 'checking' | 'needs_review';
 export interface SelectPaymentResult {
   paymentId: number; method: string; kind: 'gateway' | 'crypto' | 'other'; status: string; checkoutUrl: string | null;
   crypto: { coin: string; network: string; coinLabel: string; networkLabel: string; address: string; coinAmount: string; fiatAmount: number; verificationStatus: string } | null;
+  /** A manual bank payment (`kind: 'other'`) only; null/absent otherwise. */
+  instructions?: Record<string, string> | null;
+  referenceMessage?: string | null;
+  settlementAmount?: number | null;
+  settlementCurrency?: string | null;
 }

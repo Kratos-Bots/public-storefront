@@ -142,8 +142,9 @@ test.describe('payment methods · checkout', () => {
     await expect(page.getByText('Bank transfer (UK)', { exact: true })).toBeVisible();
     await placeOrder(page, mocks);
     expect(mocks.state.checkouts[0]).toMatchObject({ paymentMethod: 'uk_bank_transfer' });
-    // The order is still to be paid, so its page offers the methods; the transfer's row holds the details.
+    // The order is still to be paid, so its page offers the methods; picking the transfer attaches it and shows the details.
     await pickerRows(page).filter({ hasText: 'Bank transfer (UK)' }).click();
+    await expect.poll(() => mocks.state.methods).toEqual([{ method: 'uk_bank_transfer' }]);
     await expect(page.getByText('Example Shop Ltd')).toBeVisible();
     await expect(page.getByText('00-00-00')).toBeVisible();
     await expect(page.getByText('00000000', { exact: true })).toBeVisible();
@@ -151,17 +152,21 @@ test.describe('payment methods · checkout', () => {
 });
 
 test.describe('payment methods · the order page', () => {
-  test('5 · the picker lists the same four names in the same order; a transfer creates no payment; card posts stripe', async ({ page }) => {
+  test('5 · the picker lists the same four names in the same order; a transfer is attached like the rest; card posts stripe', async ({ page }) => {
     const mocks = await open(page, { path: ORDER_PAGE, orderFixture: 'unpaid', paymentMethods: FOUR_METHODS });
     await expect(page.getByRole('heading', { name: /^Choose how you.d like to pay/ })).toBeVisible();
     await expect(pickerRows(page)).toHaveCount(4);
     const texts = await pickerRows(page).allTextContents();
     expect(texts.map((t, i) => t.startsWith(NAMES[i]!))).toEqual([true, true, true, true]);
 
-    // The transfer opens its details here and asks the backend for nothing.
+    // The transfer is attached through the payment-method route, and its details replace the picker.
     await pickerRows(page).filter({ hasText: 'Bank transfer (UK)' }).click();
     await expect(page.getByText('Example Shop Ltd')).toBeVisible();
-    expect(mocks.state.methods).toEqual([]);
+    await expect(page.getByText('Payment reference')).toBeVisible();
+    expect(mocks.state.methods).toEqual([{ method: 'uk_bank_transfer' }]);
+
+    // Switching away to a card replaces the transfer.
+    await page.getByRole('button', { name: 'Change payment method' }).click();
 
     // Choosing opens nothing: the page shows the hosted face, and the customer taps its link.
     const popups: string[] = [];
@@ -169,11 +174,24 @@ test.describe('payment methods · the order page', () => {
     const foreign: string[] = [];
     page.context().on('request', (r) => { if (r.url().startsWith('https://pay.example.invalid')) foreign.push(r.url()); });
     await pickerRows(page).filter({ hasText: 'Pay by card' }).click();
-    await expect.poll(() => mocks.state.methods).toEqual([{ method: 'stripe' }]);
+    await expect.poll(() => mocks.state.methods).toEqual([{ method: 'uk_bank_transfer' }, { method: 'stripe' }]);
     const pay = page.getByRole('link', { name: 'Click here to Pay' });
     await expect(pay).toHaveAttribute('href', /^https:\/\/pay\.example\.invalid\/checkout\//);
     expect(popups).toEqual([]);
     expect(foreign).toEqual([]);
+  });
+
+  test('7b · a shop reference message replaces the order reference on the transfer details, and survives a reload', async ({ page }) => {
+    const message = 'Put your surname and ORDER-X on the transfer.\nDo not mention crypto.';
+    const methods = FOUR_METHODS.map((m) => (m.method === 'uk_bank_transfer' ? { ...m, referenceMessage: message } : m));
+    await open(page, { path: ORDER_PAGE, orderFixture: 'unpaid', paymentMethods: methods });
+    await pickerRows(page).filter({ hasText: 'Bank transfer (UK)' }).click();
+    await expect(page.getByTestId('reference-message')).toHaveText(/Put your surname and ORDER-X on the transfer\.\s*Do not mention crypto\./);
+    await expect(page.getByText('Payment reference')).toHaveCount(0);
+    await expect(page.getByText('Use the order reference so we can match your transfer.')).toHaveCount(0);
+    // The attached payment carries the bank details after a reload too.
+    await page.reload();
+    await expect(page.getByText('Example Shop Ltd')).toBeVisible();
   });
 
   test('8 · a method the backend refuses is explained, and the picker stays usable', async ({ page }) => {
