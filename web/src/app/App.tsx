@@ -6,6 +6,7 @@ import { queryClient } from '@/lib/query-client.ts';
 import { RouterProvider } from 'react-router';
 import { SETTINGS_KEY, useSettings, useSettingsQuery } from '@/app/settings.ts';
 import { closedGate, isClosedExemptPath } from '@/app/closed-gate.ts';
+import { BanGate } from '@/app/BanGate.tsx';
 import { BUILDER_PATH, isBuilderMode } from '@/app/builder-gate.ts';
 import { buildMantineTheme, lastKnownBrandName } from '@/app/theme-bridge.ts';
 import { useDocumentTheme } from '@/app/document-theme.ts';
@@ -139,10 +140,12 @@ function ThemedApp({ settings }: { settings: StorefrontSettings }) {
       <TemplateProvider resolved={resolved} fallback={<PageSkeleton />}>
         <Notifications position="top-center" />
         <TextProvider>
-          <ClosedGate>
-            <WarehouseSync />
-            <RouterProvider router={router} />
-          </ClosedGate>
+          <BanGate>
+            <ClosedGate>
+              <WarehouseSync />
+              <RouterProvider router={router} />
+            </ClosedGate>
+          </BanGate>
         </TextProvider>
       </TemplateProvider>
     </MantineProvider>

@@ -7,6 +7,7 @@ import { useCartStore } from '@/stores/cart.ts';
 import { useSessionStore } from '@/stores/session.ts';
 import { resetCartSync } from '@/features/cart/useServerCart.ts';
 import { accessGate } from '@/app/access-gate.ts';
+import { banGate } from '@/app/ban-gate.ts';
 import { ApiError, errorMessage } from '@/lib/errors.ts';
 import { textSnapshot } from '@/text/snapshot.ts';
 import type { LoginResult } from '@/types/auth.ts';
@@ -81,6 +82,8 @@ export async function adoptAccountCart(client?: QueryClient): Promise<void> {
  */
 export function startSession(result: LoginResult): void {
   accessGate.getState().reset();
+  // The backend just let this customer in, so a ban noted earlier (an old marker) no longer holds.
+  banGate.getState().clear();
   useSessionStore.getState().setSession(result.token, result.customer);
   resetCartSync();
 }

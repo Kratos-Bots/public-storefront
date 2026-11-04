@@ -1,0 +1,64 @@
+.root {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.25rem calc(3rem + env(safe-area-inset-bottom, 0px));
+  background: var(--sf-bg);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 30rem;
+  text-align: center;
+}
+
+.title {
+  margin: 0.75rem 0 0;
+  font-size: clamp(1.5rem, 6vw, 1.875rem);
+  font-family: var(--sf-font-heading);
+  font-weight: var(--sf-heading-weight);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--sf-text);
+  text-wrap: balance;
+}
+
+/* The shop's own words are the point of the page: set apart and read left to right. */
+.reason {
+  margin: 0;
+  width: 100%;
+  padding: 1rem 1.125rem;
+  text-align: start;
+  border-inline-start: 3px solid var(--sf-warn);
+  background: var(--sf-surface);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.reasonIntro {
+  margin: 0 0 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--sf-muted);
+}
+
+.reasonText {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--sf-text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.fallback,
+.help {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--sf-muted);
+  text-wrap: pretty;
+}
