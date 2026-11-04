@@ -3,6 +3,7 @@ import { ApiError } from '@/lib/errors.ts';
 import { useSessionStore } from '@/stores/session.ts';
 import { closedGate } from '@/app/closed-gate.ts';
 import { accessGate } from '@/app/access-gate.ts';
+import { banGate } from '@/app/ban-gate.ts';
 import { queryClient, SETTINGS_KEY } from '@/lib/query-client.ts';
 import { isBuilderMode } from '@/app/builder-gate.ts';
 import { textSnapshot } from '@/text/snapshot.ts';
@@ -71,9 +72,18 @@ export const api = ky.create({
 async function toApiError(err: unknown): Promise<never> {
   if (err instanceof HTTPError) {
     let message = err.response.statusText || textSnapshot().t('errors.requestFailed');
-    try { const body = (await err.response.clone().json()) as Partial<Envelope<unknown>>; if (typeof body.error === 'string' && body.error) message = body.error; } catch { /* non-JSON */ }
-    const apiErr = new ApiError(err.response.status, message);
+    let banReason: string | null = null;
+    try {
+      const body = (await err.response.clone().json()) as Partial<Envelope<{ banReason?: unknown } | null>>;
+      if (typeof body.error === 'string' && body.error) message = body.error;
+      const reason = body.data?.banReason;
+      if (typeof reason === 'string' && reason.trim()) banReason = reason;
+    } catch { /* non-JSON */ }
+    const apiErr = new ApiError(err.response.status, message, banReason);
     if (apiErr.isUnauthorized) useSessionStore.getState().clear();
+    // A banned customer is locked out of the whole shop. The session is kept on purpose: a reload
+    // meets the ban again instead of turning into an anonymous guest.
+    if (apiErr.isBanned) banGate.getState().setBanned(apiErr.banReason);
     if (apiErr.isStorefrontDisabled) closedGate.getState().setClosed(true);
     if (apiErr.isAccessDenied) accessGate.getState().setDenied(true);
     // The owner turned the shop private under a visitor holding older settings: refetch them

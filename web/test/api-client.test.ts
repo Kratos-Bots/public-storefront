@@ -3,6 +3,7 @@ import { api, unwrap, ApiError } from '@/api/client.ts';
 import { useSessionStore } from '@/stores/session.ts';
 import { closedGate } from '@/app/closed-gate.ts';
 import { accessGate } from '@/app/access-gate.ts';
+import { banGate } from '@/app/ban-gate.ts';
 import { queryClient } from '@/lib/query-client.ts';
 import { SETTINGS_KEY } from '@/app/settings.ts';
 
@@ -48,6 +49,34 @@ describe('api client', () => {
     await expect(unwrap(api.get('storefront/catalog'))).rejects.toMatchObject({ isAccessDenied: true });
     expect(accessGate.getState().denied).toBe(true);
     expect(useSessionStore.getState().token).toBe('tok');
+  });
+
+  it('locks the shop on ACCOUNT_BANNED with the reason, and keeps the session token', async () => {
+    banGate.getState().clear();
+    useSessionStore.getState().setSession('tok', { id: 1, nickname: 'A' });
+    mockFetch(403, { success: false, data: { banReason: 'Chargeback abuse' }, error: 'ACCOUNT_BANNED' });
+    const err = await unwrap(api.get('storefront/cart')).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).isBanned).toBe(true);
+    expect((err as ApiError).banReason).toBe('Chargeback abuse');
+    expect(banGate.getState()).toMatchObject({ banned: true, reason: 'Chargeback abuse' });
+    expect(useSessionStore.getState().token).toBe('tok');
+    banGate.getState().clear();
+  });
+
+  it.each([[null], [{ banReason: null }], [{ banReason: '  ' }]])('locks with no reason when the body carries %j', async (data) => {
+    banGate.getState().clear();
+    mockFetch(403, { success: false, data, error: 'ACCOUNT_BANNED' });
+    await expect(unwrap(api.get('storefront/cart'))).rejects.toMatchObject({ isBanned: true, banReason: null });
+    expect(banGate.getState()).toMatchObject({ banned: true, reason: null });
+    banGate.getState().clear();
+  });
+
+  it('does not lock on other 403s', async () => {
+    banGate.getState().clear();
+    mockFetch(403, { success: false, data: { banReason: 'x' }, error: 'ACCESS_DENIED' });
+    await expect(unwrap(api.get('storefront/cart'))).rejects.toMatchObject({ isAccessDenied: true });
+    expect(banGate.getState().banned).toBe(false);
   });
 
   it('invalidates the cached settings on a signed-out LOGIN_REQUIRED, so the boundary sees the new mode', async () => {

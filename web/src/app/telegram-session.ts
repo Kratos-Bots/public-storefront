@@ -4,6 +4,7 @@ import { adoptAccountCart } from '@/features/auth/useLoginSuccess.ts';
 import { resetCartSync } from '@/features/cart/useServerCart.ts';
 import { ApiError, errorMessage } from '@/lib/errors.ts';
 import { accessGate } from '@/app/access-gate.ts';
+import { banGate } from '@/app/ban-gate.ts';
 import { textSnapshot } from '@/text/snapshot.ts';
 import { isTelegramWebApp, telegramInitData } from '@/lib/telegram-webapp.ts';
 import { useCartStore } from '@/stores/cart.ts';
@@ -82,6 +83,8 @@ export async function bootTelegramSession(overrides: Partial<TelegramSessionDeps
   try {
     const result = await d.login(initData);
     useSessionStore.getState().setSession(result.token, result.customer);
+    // The exchange succeeded, so the backend does not consider this customer banned (any more).
+    banGate.getState().clear();
     // A previous session can have left a debounce timer armed; it doesn't belong to this account.
     resetCartSync();
     await d.adoptCart(!hadSession);

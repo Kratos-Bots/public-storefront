@@ -2,7 +2,9 @@ import { textSnapshot } from '@/text/snapshot.ts';
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) { super(message); this.name = 'ApiError'; this.status = status; }
+  /** The shop's reason, carried by `403 ACCOUNT_BANNED` (`data.banReason`); null when none or an older backend. */
+  readonly banReason: string | null;
+  constructor(status: number, message: string, banReason: string | null = null) { super(message); this.name = 'ApiError'; this.status = status; this.banReason = banReason; }
   get isStorefrontDisabled(): boolean { return this.status === 503 && this.message === 'STOREFRONT_DISABLED'; }
   get isUnauthorized(): boolean { return this.status === 401; }
   /** `403 ACCOUNT_BANNED`, the backend's sentinel for a banned customer (session creation, sign-in, reset). */
@@ -33,6 +35,7 @@ export function errorMessage(err: unknown, fallback?: string): string {
   if (err instanceof ApiError) {
     if (err.isLoginRequired) return t('errors.loginRequired');
     if (err.isAccessDenied) return t('errors.accessDenied');
+    if (err.isBanned) return t('auth.ban.title');
     if (err.isRegistrationClosed) return t('errors.registrationClosed');
     if (err.isSupportDisabled) return t('support.new.disabled');
     if (err.status === 429) return t('errors.rateLimited');

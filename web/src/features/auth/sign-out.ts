@@ -4,6 +4,7 @@ import { resetCartSync } from '@/features/cart/useServerCart.ts';
 import { useCartStore } from '@/stores/cart.ts';
 import { useSessionStore } from '@/stores/session.ts';
 import { accessGate } from '@/app/access-gate.ts';
+import { banGate } from '@/app/ban-gate.ts';
 import { clearLegacyOrderKeys } from '@/app/legacy-storage.ts';
 
 /**
@@ -30,6 +31,7 @@ export async function signOutAndReload(): Promise<void> {
   useCartStore.getState().setMode('local');
   resetCartSync();
   accessGate.getState().reset();
+  banGate.getState().clear();
   clearLegacyOrderKeys();
   window.location.assign('/');
 }

@@ -216,6 +216,14 @@ describe('fetch /api/*', () => {
     expect(await cartRes.text()).toBe(cartBody);
   });
 
+  it('passes an ACCOUNT_BANNED 403 through with its status and data (the ban reason) unchanged', async () => {
+    const body = '{"success":false,"data":{"banReason":"Chargeback abuse"},"error":"ACCOUNT_BANNED"}';
+    stubFetch(() => new Response(body, { status: 403, headers: { 'content-type': 'application/json' } }));
+    const res = await worker.fetch(new Request('https://shop.test/api/storefront/cart', { headers: { authorization: 'Bearer t' } }), env, createExecutionContext());
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe(body);
+  });
+
   it('does not cache a non-200 upstream response on a cacheable path', async () => {
     const fetchSpy = stubFetch((url) => {
       expect(url).toBe('https://backend.test/api/v1/public/catalog');
