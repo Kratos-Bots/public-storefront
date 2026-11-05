@@ -340,6 +340,88 @@ describe('OrderPlacedPage', () => {
     });
   });
 
+  describe('with bank transfer details in navigation state', () => {
+    const transfer = { displayName: 'Bank transfer', amount: 46.03, currency: 'GBP', instructions: { 'Sort code': '04-00-04', 'Account number': '12345678' } };
+    const withTransfer = (search = '?order=REF3') => ({ pathname: '/order-placed', search, state: { transfer } });
+
+    it('shows the details directly, with sign-in as a secondary option and no pay-via-chat buttons', () => {
+      state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: 'https://t.me/shopbot' });
+      mountOrderPlaced(withTransfer());
+      expect(screen.getByText(/send the bank transfer using the details below/i)).toBeInTheDocument();
+      expect(screen.getByText('04-00-04')).toBeInTheDocument();
+      expect(screen.getByText('12345678')).toBeInTheDocument();
+      expect(screen.getByText(/amount to send/i)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /pay via/i })).toBeNull();
+      expect(screen.queryByText(/message us on whatsapp or telegram/i)).toBeNull();
+      const signIn = signInLink();
+      expect(signIn?.getAttribute('href')).toBe(SIGN_IN);
+    });
+
+    it('keeps one set of contact links, inside the card, with the reference pre-typed', () => {
+      state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: 'https://t.me/shopbot' });
+      mountOrderPlaced(withTransfer());
+      const links = screen.getAllByRole('link', { name: /whatsapp/i });
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute('href')).toContain('REF3');
+      expect(screen.getByTestId('placed-transfer')).toContainElement(links[0]);
+    });
+
+    it('ignores malformed details and falls back to the chat arrangement', () => {
+      mountOrderPlaced({ pathname: '/order-placed', search: '?order=REF9', state: { transfer: { displayName: 'x', amount: 1, instructions: { a: 1 } } } });
+      expect(screen.queryByTestId('placed-transfer')).toBeNull();
+    });
+  });
+
+  describe('with a crypto payment in navigation state', () => {
+    const crypto = {
+      paymentId: 7, coin: 'usdt', network: 'polygon', coinLabel: 'USDT', networkLabel: 'Polygon', address: '0xAbCdEf0123456789', coinAmount: '46.03',
+      fiatAmount: 46.03, currency: 'GBP', walletLinks: [{ label: 'Trust Wallet', url: 'https://link.example/x' }], accessKey: 'KEY123',
+    };
+    const withCrypto = (over: Record<string, unknown> = {}) => ({ pathname: '/order-placed', search: '?order=REF3', state: { crypto: { ...crypto, ...over } } });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows the amount, address and wallet links directly, with sign-in as an optional extra and no pay-via-chat buttons', () => {
+      state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: null });
+      mountOrderPlaced(withCrypto());
+      expect(screen.getByText(/send the exact amount to the address below/i)).toBeInTheDocument();
+      expect(screen.getByTestId('placed-crypto')).toBeInTheDocument();
+      expect(screen.getAllByText(/46\.03/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('0xAbCdEf0123456789').length).toBeGreaterThan(0);
+      expect(screen.getByRole('link', { name: /trust wallet/i })).toHaveAttribute('href', 'https://link.example/x');
+      expect(screen.queryByRole('link', { name: /pay via/i })).toBeNull();
+      expect(signInLink()?.getAttribute('href')).toBe(SIGN_IN);
+      expect(screen.getByLabelText(/transaction id/i)).toBeInTheDocument();
+    });
+
+    it('submits the transaction ID to the public access-key route and moves to the checking face', async () => {
+      const sent: { url: string; body: unknown }[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const req = input as Request;
+        sent.push({ url: req.url, body: await req.clone().json() });
+        return new Response(JSON.stringify({ success: true, data: { verificationStatus: 'checking' }, error: null }), { status: 200, headers: { 'content-type': 'application/json' } });
+      });
+      mountOrderPlaced(withCrypto());
+      fireEvent.change(screen.getByLabelText(/transaction id/i), { target: { value: 'abcdefghij1234567890' } });
+      fireEvent.submit(screen.getByLabelText(/transaction id/i).closest('form')!);
+      await screen.findByText(/verifying your payment/i);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.url).toContain('/orders/REF3/KEY123/crypto-txid');
+      expect(sent[0]!.body).toEqual({ paymentId: 7, txid: 'abcdefghij1234567890' });
+    });
+
+    it('without an access key there is no form, and the page says the shop confirms the payment', () => {
+      mountOrderPlaced(withCrypto({ accessKey: null }));
+      expect(screen.queryByLabelText(/transaction id/i)).toBeNull();
+      expect(screen.getByText(/we confirm the payment on our side/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/46\.03/).length).toBeGreaterThan(0);
+    });
+
+    it('ignores a malformed payment and falls back to the chat arrangement', () => {
+      mountOrderPlaced(withCrypto({ address: '' }));
+      expect(screen.queryByTestId('placed-crypto')).toBeNull();
+    });
+  });
+
   it('signed out, accounts on: the sign-in link sits with the chat buttons', () => {
     state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: null });
     mountOrderPlaced('/order-placed?order=REF3');

@@ -209,6 +209,88 @@
   outline-offset: 2px;
 }
 
+/* A bank transfer's details for a guest: a ledger card, left-aligned inside the centred page. Its rows are
+   the order page's own copy rows, so they carry their own hairlines. */
+.transferWrap {
+  width: 100%;
+  margin-top: 1.25rem;
+  text-align: left;
+}
+
+.transferCard {
+  padding: 0.85rem 0.85rem 0.95rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: var(--sf-card-radius);
+  background: var(--sf-bg-deep);
+}
+
+/* Signing in is offered, not asked for: an outlined button under a quiet line. */
+.signInAlt {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+  text-align: center;
+}
+
+.signInAlt .detail {
+  margin: 0 auto;
+}
+
+.signInAlt .cta {
+  border-color: var(--sf-line-strong);
+  background: transparent;
+  color: var(--sf-text);
+}
+
+/* A guest's crypto payment reuses the order page's card; these are only its wallet shortcuts and the notes around it. */
+.cryptoNote {
+  margin: 0;
+  font-size: calc(0.8125rem * var(--sf-text-scale, 1));
+  line-height: 1.55;
+  color: var(--sf-muted);
+}
+
+.walletLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.walletLinks .cryptoNote {
+  flex-basis: 100%;
+}
+
+.walletLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: var(--sf-btn-radius);
+  color: var(--sf-text);
+  font-size: calc(0.8125rem * var(--sf-text-scale, 1));
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.walletLink:hover {
+  border-color: var(--sf-primary);
+}
+
+.walletLink:focus-visible {
+  outline: 2px solid var(--sf-primary);
+  outline-offset: 2px;
+}
+
+.chatLinksRow {
+  margin-top: 0.9rem;
+}
+
 .contact {
   margin-top: 1.5rem;
 }

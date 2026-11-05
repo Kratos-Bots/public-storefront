@@ -683,7 +683,7 @@ function CheckoutFlow({ slots }: CheckoutPageProps) {
 
       if (inTelegram) haptic.notify('success');
       // Nobody is sent off to a payment processor: the hosted checkout opens from the "Open checkout" button on the page below.
-      const outcome = resolveCheckoutOutcome(result, loggedIn || Boolean(result.session));
+      const outcome = resolveCheckoutOutcome(result, loggedIn || Boolean(result.session), currency);
       navigate(outcome.to, { replace: true, state: outcome.state });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {

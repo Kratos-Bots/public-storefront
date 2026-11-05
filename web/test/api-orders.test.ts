@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cancelOrder, fetchLastCheckoutDetails, fetchOrder, fetchOrderPayment, fetchOrderPaymentOptions, fetchOrders, fetchUnpaidOrders,
-  OrderGoneError, OrderNotCancellableError, PaymentConflictError, selectOrderPaymentMethod, submitOrderCryptoTxid,
+  OrderGoneError, OrderNotCancellableError, PaymentConflictError, selectOrderPaymentMethod, submitGuestCryptoTxid, submitOrderCryptoTxid,
 } from '@/api/orders.ts';
 import { fetchRedeemOptions } from '@/api/profile.ts';
 import { useSessionStore } from '@/stores/session.ts';
@@ -251,5 +251,27 @@ describe('fetchLastCheckoutDetails', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRejectedValue(new TypeError('network down'));
     await expect(fetchLastCheckoutDetails()).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('submitGuestCryptoTxid', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('POSTs to the public access-key route with no session, encoding both parts, and trims the id', async () => {
+    useSessionStore.getState().clear();
+    const sent = mockPost(200, { success: true, data: { verificationStatus: 'confirmed' }, error: null });
+    await expect(submitGuestCryptoTxid('A/1', 'k ey', 9, '  abcdefghij1  ')).resolves.toBe('confirmed');
+    expect(sent[0]!.url).toContain('/orders/A%2F1/k%20ey/crypto-txid');
+    expect(sent[0]!.url).not.toContain('storefront/orders');
+    expect(sent[0]!.method).toBe('POST');
+    expect(sent[0]!.body).toEqual({ paymentId: 9, txid: 'abcdefghij1' });
+  });
+  it('reads any unrecognised status as checking', async () => {
+    mockPost(200, { success: true, data: { verificationStatus: 'pending' }, error: null });
+    await expect(submitGuestCryptoTxid('A', 'k', 9, 'abcdefghij1')).resolves.toBe('checking');
+  });
+  it('lets a 404 through as an error, not as an order that is gone', async () => {
+    mockPost(404, { success: false, data: null, error: 'Order not found' });
+    await expect(submitGuestCryptoTxid('A', 'k', 9, 'abcdefghij1')).rejects.toBeInstanceOf(ApiError);
   });
 });
