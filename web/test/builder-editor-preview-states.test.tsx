@@ -115,6 +115,9 @@ describe('labels and fixtures', () => {
     expect((f('OrderPlaced', 'chat') as PaymentPreview).checkoutUrl ?? null).toBeNull();
     expect((f('OrderPlaced', 'transfer') as PaymentPreview).transfer?.instructions).toBeTruthy();
     expect((f('OrderPlaced', 'chat') as PaymentPreview).transfer ?? null).toBeNull();
+    expect((f('OrderPlaced', 'crypto') as PaymentPreview).crypto?.accessKey).toBeTruthy();
+    expect((f('OrderPlaced', 'crypto-nolink') as PaymentPreview).crypto?.accessKey).toBeNull();
+    expect((f('OrderPlaced', 'chat') as PaymentPreview).crypto ?? null).toBeNull();
 
     expect((f('TrackingLookup', 'found-2') as TrackingPreview).data?.parcels).toHaveLength(2);
     expect((f('TrackingLookup', 'found-1') as TrackingPreview).data?.parcels).toHaveLength(1);

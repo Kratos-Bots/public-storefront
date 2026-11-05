@@ -8,7 +8,7 @@ export const block = defineBlock<{ id: string }>({
   name: 'PaymentActions', label: 'Actions', category: 'part', part: { family: 'payment' },
   layouts: 'all', routeBound: false, slots: [],
   style: styleSupport('root', [...BOX, ...VIS]),
-  text: ['payment.cancel.returnToOrder', 'payment.cancel.backToShop', 'payment.signIn.action', 'payment.signIn.hint', 'payment.signIn.optionalHint', 'payment.placed.payViaWhatsapp', 'payment.placed.payViaTelegram', 'payment.placed.viewOrder', 'payment.placed.fallback', 'order.payment.openCheckout'],
+  text: ['payment.cancel.returnToOrder', 'payment.cancel.backToShop', 'payment.signIn.action', 'payment.signIn.hint', 'payment.signIn.optionalHint', 'payment.placed.cryptoNoTxid', 'payment.placed.walletLinks', 'payment.placed.payViaWhatsapp', 'payment.placed.payViaTelegram', 'payment.placed.viewOrder', 'payment.placed.fallback', 'order.payment.openCheckout'],
   schema: z.object({}), defaultProps: {},
   render: (p) => <PaymentFamily.PartHost name="PaymentActions" props={p as Record<string, unknown>} styleAttrs={p.puck.style} />,
 });

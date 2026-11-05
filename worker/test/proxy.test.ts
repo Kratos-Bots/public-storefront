@@ -1,6 +1,6 @@
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { isAllowedApiPath, buildBackendUrl, cacheTtlFor } from '../src/proxy';
+import { isAllowedApiPath, isAllowedApiRequest, buildBackendUrl, cacheTtlFor } from '../src/proxy';
 import worker from '../src/index';
 
 // NOTE (deviation from the brief — see task-8-report.md "RED phase / tooling
@@ -45,6 +45,32 @@ describe('allowlist', () => {
   });
   it('allows the page-set route', () => {
     expect(isAllowedApiPath('storefront/pages/menu')).toBe(true);
+  });
+});
+
+describe('public order txid route', () => {
+  const path = 'orders/ABC123/key-1/crypto-txid';
+  it('is allowed for POST only', () => {
+    expect(isAllowedApiRequest(path, 'POST')).toBe(true);
+    for (const m of ['GET', 'PUT', 'DELETE', 'PATCH']) expect(isAllowedApiRequest(path, m)).toBe(false);
+  });
+  it('is the only orders path that is: the order view, the other actions and odd shapes stay blocked', () => {
+    for (const p of ['orders/ABC/key', 'orders/ABC/key/cancel', 'orders/ABC/key/payment-method', 'orders/ABC/key/crypto-txid/x', 'orders/ABC/crypto-txid', 'orders/../key/crypto-txid/x'])
+      expect(isAllowedApiRequest(p, 'POST')).toBe(false);
+  });
+  it('leaves every other allowed path to the path allowlist, whatever the method', () => {
+    expect(isAllowedApiRequest('storefront/cart', 'POST')).toBe(true);
+    expect(isAllowedApiRequest('products', 'POST')).toBe(false);
+  });
+  it('proxies a POST to the backend public route and rejects a GET without contacting it', async () => {
+    const spy = stubFetch(() => new Response(JSON.stringify({ success: true, data: { verificationStatus: 'checking' } }), { status: 200 }));
+    const ok = await worker.fetch(new Request('https://shop.test/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"paymentId":1,"txid":"abcdefghij"}' }), env as never, createExecutionContext());
+    expect(ok.status).toBe(200);
+    expect(String(spy.mock.calls[0]![0])).toContain(`/api/v1/public/${path}`);
+    spy.mockClear();
+    const bad = await worker.fetch(new Request('https://shop.test/api/' + path), env as never, createExecutionContext());
+    expect(bad.status).toBe(404);
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

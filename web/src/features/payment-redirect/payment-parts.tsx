@@ -6,9 +6,12 @@ import { ContactLinks } from '@/components/ContactLinks.tsx';
 import { ArrowUpRightIcon, CheckIcon, CloseIcon, TelegramIcon, WhatsAppIcon } from '@/components/icons.tsx';
 import { orderChatMessage, orderInquiryMessage } from '@/lib/chat-links.ts';
 import { isTelegramWebApp, openExternalLink } from '@/lib/telegram-webapp.ts';
+import { CryptoPaymentCard } from '@/features/order-status/CryptoPaymentCard.tsx';
+import { submitGuestCryptoTxid } from '@/api/orders.ts';
 import { TransferDetails } from '@/features/order-status/TransferDetails.tsx';
 import { PushOrderPart } from '@/features/push/PushOptIn.tsx';
 import { ReferenceRow } from '@/features/payment-redirect/ReferenceRow.tsx';
+import type { PublicCryptoPayment } from '@/types/public-order.ts';
 import { PaymentFamily, type PaymentData } from '@/builder/family-payment.ts';
 import type { FamilyValue, PartViewProps } from '@/builder/parts.ts';
 import type { SlotRender } from '@/builder/define.ts';
@@ -62,7 +65,7 @@ function HeadlineView({ styleAttrs }: PartViewProps) {
 }
 
 function MessageView({ styleAttrs }: PartViewProps) {
-  const { kind, warning, whatsapp, telegram, checkoutUrl, transfer } = PaymentFamily.useData();
+  const { kind, warning, whatsapp, telegram, checkoutUrl, transfer, crypto } = PaymentFamily.useData();
   const { t } = useText();
   if (kind === 'success') return <p className={classes.detail} {...styleAttrs}>{t('payment.success.detail')}</p>;
   if (kind === 'cancel') return <p className={classes.detail} {...styleAttrs}>{t('payment.cancel.detail')}</p>;
@@ -70,6 +73,7 @@ function MessageView({ styleAttrs }: PartViewProps) {
   if (checkoutUrl) return <p className={classes.detail} {...styleAttrs}>{t('payment.placed.checkoutHint')}</p>;
   // The transfer details sit below: say what to do with them.
   if (transfer) return <p className={classes.detail} {...styleAttrs}>{t('payment.placed.transferHint')}</p>;
+  if (crypto) return <p className={classes.detail} {...styleAttrs}>{t('payment.placed.cryptoHint')}</p>;
   if (warning) {
     return (
       <p className={classes.alert} role="status" {...styleAttrs}>
@@ -86,9 +90,10 @@ function ReferenceView({ styleAttrs }: PartViewProps) {
 }
 
 function ActionsView({ styleAttrs }: PartViewProps) {
-  const { kind, orderRef, signIn, whatsapp, telegram, checkoutUrl, transfer } = PaymentFamily.useData();
+  const { kind, orderRef, signIn, whatsapp, telegram, checkoutUrl, transfer, crypto } = PaymentFamily.useData();
   const loggedIn = useSessionStore(selectIsLoggedIn);
   const { t } = useText();
+  const { currency: shopCurrency } = useSettings();
   const signInCta = signIn ? (
     <>
       <Link to={signIn} className={classes.cta} data-sf-part="button" data-variant="filled">
@@ -165,6 +170,52 @@ function ActionsView({ styleAttrs }: PartViewProps) {
             heading={transfer.displayName}
           />
         </section>
+        {signIn ? (
+          <div className={classes.signInAlt}>
+            <p className={classes.detail}>{t('payment.signIn.optionalHint')}</p>
+            <Link to={signIn} className={classes.cta}>
+              {t('payment.signIn.action')}
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Placed with a static-crypto payment in hand: the amount, the address and (when the order has a public link) the
+  // transaction-ID form, in the order page's own card. Sign-in is the optional extra, as for a transfer.
+  if (crypto && orderRef) {
+    const { accessKey, currency, walletLinks } = crypto;
+    const payment: PublicCryptoPayment = {
+      paymentId: crypto.paymentId, paymentStatus: 'pending', coin: crypto.coin, network: crypto.network, coinLabel: crypto.coinLabel,
+      networkLabel: crypto.networkLabel, address: crypto.address, coinAmount: crypto.coinAmount, fiatAmount: crypto.fiatAmount,
+      verificationStatus: 'pending', needsAttention: false, txidMasked: null,
+    };
+    return (
+      <div className={classes.transferWrap} {...styleAttrs} data-testid="placed-crypto">
+        <CryptoPaymentCard
+          payment={payment}
+          reference={orderRef}
+          currency={currency ?? shopCurrency}
+          submitTxid={accessKey ? (txid) => submitGuestCryptoTxid(orderRef, accessKey, crypto.paymentId, txid) : null}
+          noTxid={<p className={classes.cryptoNote}>{t('payment.placed.cryptoNoTxid')}</p>}
+          extra={
+            walletLinks.length > 0 ? (
+              <div className={classes.walletLinks}>
+                <p className={classes.cryptoNote}>{t('payment.placed.walletLinks')}</p>
+                {walletLinks.map((w) => (
+                  <a key={w.url} href={w.url} target="_blank" rel="noopener noreferrer" className={classes.walletLink}>
+                    {w.label}
+                    <ArrowUpRightIcon size={12} />
+                  </a>
+                ))}
+              </div>
+            ) : null
+          }
+        />
+        <div className={classes.chatLinksRow}>
+          <ContactLinks prefill={orderChatMessage(orderRef)} />
+        </div>
         {signIn ? (
           <div className={classes.signInAlt}>
             <p className={classes.detail}>{t('payment.signIn.optionalHint')}</p>

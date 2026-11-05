@@ -104,6 +104,18 @@ export async function submitOrderCryptoTxid(reference: string, paymentId: number
 }
 
 /**
+ * A guest's transaction ID for a static-crypto payment, keyed by the order link's access key instead of a session: the
+ * public, rate-limited route the customer order site uses, reached through the Worker's narrow allowance for it. A wrong
+ * key or reference is a plain 404 whose message the form shows.
+ */
+export async function submitGuestCryptoTxid(reference: string, accessKey: string, paymentId: number, txid: string): Promise<CryptoTxidVerification> {
+  const data = await unwrap<{ verificationStatus?: string }>(
+    api.post(`orders/${encodeURIComponent(reference)}/${encodeURIComponent(accessKey)}/crypto-txid`, { json: { paymentId, txid: txid.trim() } }),
+  );
+  return data.verificationStatus === 'confirmed' || data.verificationStatus === 'needs_review' ? data.verificationStatus : 'checking';
+}
+
+/**
  * `GET storefront/checkout/last-details`: what the signed-in customer's last order shipped to, or null. An older backend
  * has no such route (404), which reads as "no details". Any other failure throws, so that a transient one is not cached
  * as an answer: the offer it feeds is a courtesy and shows nothing on an error, but the next visit asks again.

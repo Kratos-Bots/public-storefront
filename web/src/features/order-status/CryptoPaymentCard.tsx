@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { OrderGoneError, submitOrderCryptoTxid } from '@/api/orders.ts';
 import { AlertIcon, CheckIcon, ClockIcon } from '@/components/icons.tsx';
@@ -14,7 +14,7 @@ import {
   type TxidSubmission,
 } from '@/features/order-status/payment-state.ts';
 import { FADE } from '@/lib/motion.ts';
-import type { PublicCryptoPayment } from '@/types/public-order.ts';
+import type { CryptoTxidVerification, PublicCryptoPayment } from '@/types/public-order.ts';
 import type { StringKey } from '@/text/registry.ts';
 import { textKey, useText } from '@/text/runtime.tsx';
 import classes from '@/features/order-status/OrderStatus.module.css';
@@ -41,6 +41,14 @@ export interface CryptoPaymentCardProps {
   payment: PublicCryptoPayment;
   reference: string;
   currency: string;
+  /**
+   * How a transaction ID is sent. Omitted: the signed-in account route. A function: that (a guest's access-key route).
+   * `null`: no form at all, and `noTxid` is shown in its place (a guest whose order has no public link).
+   */
+  submitTxid?: ((txid: string) => Promise<CryptoTxidVerification>) | null;
+  noTxid?: ReactNode;
+  /** Shown under the steps while the payment still awaits money (a guest's wallet links). */
+  extra?: ReactNode;
 }
 
 /**
@@ -49,13 +57,13 @@ export interface CryptoPaymentCardProps {
  * The card leaves the form the instant a txid is accepted — the order refetch then takes over as the source
  * of truth.
  */
-export function CryptoPaymentCard({ payment, reference, currency }: CryptoPaymentCardProps) {
+export function CryptoPaymentCard({ payment, reference, currency, submitTxid, noTxid, extra }: CryptoPaymentCardProps) {
   const queryClient = useQueryClient();
   const [txid, setTxid] = useState('');
   const { t, tn } = useText();
 
   const submit = useMutation({
-    mutationFn: (value: string) => submitOrderCryptoTxid(reference, payment.paymentId, value),
+    mutationFn: (value: string) => (submitTxid ? submitTxid(value) : submitOrderCryptoTxid(reference, payment.paymentId, value)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderPaymentKey(reference) });
     },
@@ -125,6 +133,9 @@ export function CryptoPaymentCard({ payment, reference, currency }: CryptoPaymen
             </p>
           </li>
 
+          {submitTxid === null ? (
+            <li className={classes.stepItem}>{noTxid}</li>
+          ) : (
           <li className={classes.stepItem}>
             <form className={classes.txidForm} onSubmit={onSubmit}>
               <div className={classes.stepHead}>
@@ -165,8 +176,11 @@ export function CryptoPaymentCard({ payment, reference, currency }: CryptoPaymen
               ) : null}
             </form>
           </li>
+          )}
         </ol>
       ) : null}
+
+      {state === 'awaiting' ? extra : null}
 
       {state !== 'awaiting' && masked ? (
         <div className={classes.copyRow}>

@@ -22,6 +22,19 @@ const SUPPORT_ATTACHMENT = /^storefront\/support\/attachments\/\d+$/;
 // value for any of that family must never reach the backend.
 const STRIP_REQUEST_HEADERS = ['cookie', 'host', 'x-real-ip'];
 
+/**
+ * The one access-key route a guest's order-placed screen needs: submitting a crypto transaction ID. The key is the
+ * credential (an HMAC of the reference), the backend rate-limits it per forwarded client IP, and the route takes POST
+ * only (see `isAllowedApiRequest`). Every other `orders/...` path stays blocked: the order site has its own deploy.
+ */
+const PUBLIC_ORDER_TXID = /^orders\/[^/]+\/[^/]+\/crypto-txid$/;
+
+/** Path allowlist plus the one method restriction: the public-order txid route is POST-only. */
+export function isAllowedApiRequest(rest: string, method: string): boolean {
+  if (PUBLIC_ORDER_TXID.test(rest)) return method === 'POST' && !rest.includes('..');
+  return isAllowedApiPath(rest);
+}
+
 export function isAllowedApiPath(rest: string): boolean {
   if (!rest || rest.includes('..')) return false;
   return ALLOWED_PREFIXES.some((p) => (p.endsWith('/') ? rest.startsWith(p) : rest === p || rest.startsWith(p + '/')));
@@ -59,7 +72,7 @@ function forwardHeaders(request: Request): Headers {
 export async function proxyApi(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const rest = url.pathname.replace(/^\/api\//, '');
-  if (!isAllowedApiPath(rest)) return envelope(404, 'Not found');
+  if (!isAllowedApiRequest(rest, request.method)) return envelope(404, 'Not found');
 
   const target = buildBackendUrl(env.BACKEND_URL, rest, url.search);
   const ttl = request.method === 'GET' && !request.headers.has('authorization') ? cacheTtlFor(rest) : 0;

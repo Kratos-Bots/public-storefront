@@ -1,5 +1,5 @@
 import { createFamily } from '@/builder/parts.ts';
-import type { PlacedTransfer } from '@/features/checkout/outcome.ts';
+import type { PlacedCrypto, PlacedTransfer } from '@/features/checkout/outcome.ts';
 
 export interface PaymentData {
   kind: 'success' | 'cancel' | 'placed';
@@ -15,10 +15,12 @@ export interface PaymentData {
   checkoutUrl?: string | null;
   /** A bank transfer's details (placed), for a guest who has no order page to read them on; absent unless this order came back with them. Rides router state too. */
   transfer?: PlacedTransfer | null;
+  /** A static-crypto payment (placed), for the same guest; its access key rides along only to submit the transaction ID. */
+  crypto?: PlacedCrypto | null;
 }
 export const PaymentFamily = createFamily<PaymentData>('payment');
 
 /** What the editor's Preview state supplies for a payment container (stage 4 §6). */
 export interface PaymentPreview {
-  orderRef: string | null; signIn: string | null; warning: boolean; whatsapp: string | null; telegram: string | null; checkoutUrl?: string | null; transfer?: PlacedTransfer | null;
+  orderRef: string | null; signIn: string | null; warning: boolean; whatsapp: string | null; telegram: string | null; checkoutUrl?: string | null; transfer?: PlacedTransfer | null; crypto?: PlacedCrypto | null;
 }

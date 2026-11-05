@@ -4,7 +4,38 @@ import type { CheckoutResult } from '@/types/checkout.ts';
  * Router `state` the order-placed screen reads: the hosted checkout's address, for the "Open checkout" button.
  * It travels in navigation state, never the query string, so it does not end up in a shareable URL.
  */
-export interface OrderPlacedState { checkoutUrl?: string; transfer?: PlacedTransfer }
+export interface OrderPlacedState { checkoutUrl?: string; transfer?: PlacedTransfer; crypto?: PlacedCrypto }
+
+/**
+ * A static-crypto payment, carried to the order-placed screen so a guest sees the amount and address without signing in.
+ * `accessKey` is the order link's credential (from `publicUrl`), kept only to submit the transaction ID; it rides router
+ * state like the rest and is null when the shop has no public order link.
+ */
+export interface PlacedCrypto {
+  paymentId: number;
+  coin: string;
+  network: string;
+  coinLabel: string;
+  networkLabel: string;
+  address: string;
+  coinAmount: string;
+  fiatAmount: number;
+  walletLinks: Array<{ label: string; url: string }>;
+  accessKey: string | null;
+  currency: string | null;
+}
+
+/** The access key in an order link (`<base>/order/:reference/:accessKey`), or null when it is absent or is for another order. */
+export function accessKeyFromPublicUrl(publicUrl: string | null | undefined, reference: string): string | null {
+  if (!publicUrl) return null;
+  try {
+    const parts = new URL(publicUrl).pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const n = parts.length;
+    return n >= 2 && parts[n - 2] === reference && parts[n - 1] ? parts[n - 1]! : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A bank transfer's details, carried to the order-placed screen so a guest sees them without signing in. */
 export interface PlacedTransfer {
@@ -40,6 +71,14 @@ export function resolveCheckoutOutcome(r: CheckoutResult, loggedIn: boolean, cur
     const { displayName, amount, instructions, settlementAmount, settlementCurrency, referenceMessage } = r.payment;
     return { to, state: { transfer: { displayName, amount, instructions, settlementAmount, settlementCurrency, referenceMessage, currency: currency ?? null } } };
   }
+  if (r.payment.type === 'crypto') {
+    const { paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks } = r.payment;
+    const crypto: PlacedCrypto = {
+      paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks: walletLinks ?? [],
+      accessKey: accessKeyFromPublicUrl(r.publicUrl, r.reference), currency: currency ?? null,
+    };
+    return { to, state: { crypto } };
+  }
   return { to };
 }
 
@@ -63,5 +102,26 @@ export function transferFromState(state: unknown): PlacedTransfer | null {
   return {
     displayName, amount, instructions: Object.fromEntries(entries) as Record<string, string>,
     settlementAmount: num(settlementAmount), settlementCurrency: str(settlementCurrency), referenceMessage: str(referenceMessage), currency: str(raw.currency),
+  };
+}
+
+/** The crypto payment in an order-placed navigation state, or null when absent or malformed in any way. Wallet links must be web addresses. */
+export function cryptoFromState(state: unknown): PlacedCrypto | null {
+  const raw = (state as Partial<OrderPlacedState> | null | undefined)?.crypto as Record<string, unknown> | null | undefined;
+  if (!raw || typeof raw !== 'object') return null;
+  const { paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks, accessKey, currency } = raw;
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+  if (typeof paymentId !== 'number' || !Number.isInteger(paymentId) || paymentId <= 0) return null;
+  if (!text(coin) || !text(network) || !text(coinLabel) || !text(networkLabel) || !text(address) || !text(coinAmount)) return null;
+  if (typeof fiatAmount !== 'number' || !Number.isFinite(fiatAmount)) return null;
+  const links = Array.isArray(walletLinks)
+    ? walletLinks.flatMap((l: unknown) => {
+        const { label, url } = (l ?? {}) as { label?: unknown; url?: unknown };
+        return typeof label === 'string' && typeof url === 'string' && /^https:[/][/]/i.test(url) ? [{ label, url }] : [];
+      })
+    : [];
+  return {
+    paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks: links,
+    accessKey: text(accessKey) ? accessKey : null, currency: typeof currency === 'string' && currency ? currency : null,
   };
 }
