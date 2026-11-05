@@ -15,6 +15,8 @@ export default {
   'placed.headline': 'Heading once an order is placed without online payment',
   'placed.warning': 'Shown when the online payment could not be started',
   'placed.chatHint': 'Text above the pay-via-chat buttons',
+  'placed.transferHint': 'Text above the bank transfer details when a guest has just placed an order and pays by bank transfer',
+  'signIn.optionalHint': 'Line above the secondary Sign in button on the order-placed page, when the bank transfer details are already shown (signing in is optional there)',
   'placed.checkoutHint': 'Text above the Open checkout button when a guest has just placed an order with an online payment to complete',
   'placed.payViaWhatsapp': 'Button that opens WhatsApp with the order reference filled in',
   'placed.payViaTelegram': 'Button that opens Telegram with the order reference filled in',

@@ -1,4 +1,5 @@
 import { createFamily } from '@/builder/parts.ts';
+import type { PlacedTransfer } from '@/features/checkout/outcome.ts';
 
 export interface PaymentData {
   kind: 'success' | 'cancel' | 'placed';
@@ -12,10 +13,12 @@ export interface PaymentData {
   telegram: string | null;
   /** The hosted checkout to open from a pay button (placed); absent or null unless this order came back with one. Never in the URL: it rides router state. */
   checkoutUrl?: string | null;
+  /** A bank transfer's details (placed), for a guest who has no order page to read them on; absent unless this order came back with them. Rides router state too. */
+  transfer?: PlacedTransfer | null;
 }
 export const PaymentFamily = createFamily<PaymentData>('payment');
 
 /** What the editor's Preview state supplies for a payment container (stage 4 §6). */
 export interface PaymentPreview {
-  orderRef: string | null; signIn: string | null; warning: boolean; whatsapp: string | null; telegram: string | null; checkoutUrl?: string | null;
+  orderRef: string | null; signIn: string | null; warning: boolean; whatsapp: string | null; telegram: string | null; checkoutUrl?: string | null; transfer?: PlacedTransfer | null;
 }

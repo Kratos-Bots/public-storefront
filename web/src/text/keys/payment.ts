@@ -22,10 +22,12 @@ export default defineTextArea('payment', {
   'placed.warning': { en: 'We couldn’t set up online payment for this order — message us and we’ll help you pay.' },
   'placed.chatHint': { en: 'Message us on WhatsApp or Telegram to arrange payment — your order reference is already filled in for you.' },
   'placed.checkoutHint': { en: 'Your order is saved and waiting for payment. Use the button below to pay securely online.' },
+  'placed.transferHint': { en: 'Your order is saved. Send the bank transfer using the details below.' },
   'placed.payViaWhatsapp': { en: 'Pay via WhatsApp', max: 60 },
   'placed.payViaTelegram': { en: 'Pay via Telegram', max: 60 },
   'placed.viewOrder': { en: 'View your order', max: 40 },
   'signIn.action': { en: 'Sign in to view your order', max: 40 },
+  'signIn.optionalHint': { en: 'Want to follow this order later? Sign in with the email or phone number you gave at checkout.', max: 200 },
   'signIn.hint': { en: 'Use the email or phone number you gave at checkout.', max: 200 },
 
   'placed.fallback': { en: 'Contact us through your usual channel and quote your order reference to arrange payment.' },

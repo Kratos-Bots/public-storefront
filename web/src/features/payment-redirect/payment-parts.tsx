@@ -6,6 +6,7 @@ import { ContactLinks } from '@/components/ContactLinks.tsx';
 import { ArrowUpRightIcon, CheckIcon, CloseIcon, TelegramIcon, WhatsAppIcon } from '@/components/icons.tsx';
 import { orderChatMessage, orderInquiryMessage } from '@/lib/chat-links.ts';
 import { isTelegramWebApp, openExternalLink } from '@/lib/telegram-webapp.ts';
+import { TransferDetails } from '@/features/order-status/TransferDetails.tsx';
 import { PushOrderPart } from '@/features/push/PushOptIn.tsx';
 import { ReferenceRow } from '@/features/payment-redirect/ReferenceRow.tsx';
 import { PaymentFamily, type PaymentData } from '@/builder/family-payment.ts';
@@ -61,12 +62,14 @@ function HeadlineView({ styleAttrs }: PartViewProps) {
 }
 
 function MessageView({ styleAttrs }: PartViewProps) {
-  const { kind, warning, whatsapp, telegram, checkoutUrl } = PaymentFamily.useData();
+  const { kind, warning, whatsapp, telegram, checkoutUrl, transfer } = PaymentFamily.useData();
   const { t } = useText();
   if (kind === 'success') return <p className={classes.detail} {...styleAttrs}>{t('payment.success.detail')}</p>;
   if (kind === 'cancel') return <p className={classes.detail} {...styleAttrs}>{t('payment.cancel.detail')}</p>;
   // A hosted checkout is one tap away (the button in Actions): the chat hint would send them the long way round.
   if (checkoutUrl) return <p className={classes.detail} {...styleAttrs}>{t('payment.placed.checkoutHint')}</p>;
+  // The transfer details sit below: say what to do with them.
+  if (transfer) return <p className={classes.detail} {...styleAttrs}>{t('payment.placed.transferHint')}</p>;
   if (warning) {
     return (
       <p className={classes.alert} role="status" {...styleAttrs}>
@@ -83,7 +86,7 @@ function ReferenceView({ styleAttrs }: PartViewProps) {
 }
 
 function ActionsView({ styleAttrs }: PartViewProps) {
-  const { kind, orderRef, signIn, whatsapp, telegram, checkoutUrl } = PaymentFamily.useData();
+  const { kind, orderRef, signIn, whatsapp, telegram, checkoutUrl, transfer } = PaymentFamily.useData();
   const loggedIn = useSessionStore(selectIsLoggedIn);
   const { t } = useText();
   const signInCta = signIn ? (
@@ -139,6 +142,37 @@ function ActionsView({ styleAttrs }: PartViewProps) {
           <ArrowUpRightIcon size={14} />
         </a>
         {signInCta}
+      </div>
+    );
+  }
+
+  // Placed with a bank transfer in hand (a guest, straight from checkout, with no order page to read it on): the details
+  // here, and signing in as an option rather than the way in. TransferDetails brings the contact links (the default placed arrangement has no Contact part).
+  if (transfer && orderRef) {
+    const { settlementAmount, settlementCurrency, currency } = transfer;
+    const settlement =
+      settlementAmount != null && settlementCurrency
+        ? { amount: settlementAmount, currency: settlementCurrency }
+        : currency ? { amount: transfer.amount, currency } : null;
+    return (
+      <div className={classes.transferWrap} {...styleAttrs}>
+        <section className={classes.transferCard} aria-label={transfer.displayName} data-testid="placed-transfer">
+          <TransferDetails
+            details={transfer.instructions}
+            reference={orderRef}
+            settlement={settlement}
+            referenceMessage={transfer.referenceMessage}
+            heading={transfer.displayName}
+          />
+        </section>
+        {signIn ? (
+          <div className={classes.signInAlt}>
+            <p className={classes.detail}>{t('payment.signIn.optionalHint')}</p>
+            <Link to={signIn} className={classes.cta}>
+              {t('payment.signIn.action')}
+            </Link>
+          </div>
+        ) : null}
       </div>
     );
   }

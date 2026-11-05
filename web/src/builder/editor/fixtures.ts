@@ -10,12 +10,17 @@ import type { OrderDetail, OrderSummary } from '@/types/orders.ts';
 import type { Profile, RedeemOptions } from '@/types/profile.ts';
 import type { PublicOrder } from '@/types/public-order.ts';
 import type { TrackedParcel, TrackingLookup } from '@/types/tracking.ts';
+import type { PlacedTransfer } from '@/features/checkout/outcome.ts';
 import type { VerificationResult } from '@/api/verify.ts';
 
 export const FIXTURE_TOKEN = 'sf-builder-fixture-token';
 export const FIXTURE_CUSTOMER: SessionCustomer = { id: 900001, nickname: 'Morgan' };
 export const FIXTURE_ORDER_REF = 'NB0977';
 /** A placeholder hosted-checkout address on shop.example, for the "Order placed" preview's pay button. */
+export const FIXTURE_TRANSFER: PlacedTransfer = {
+  displayName: 'Bank transfer', amount: 46.03, currency: 'GBP',
+  instructions: { 'Account name': 'Example Trading Ltd', 'Sort code': '04-00-04', 'Account number': '12345678' },
+};
 export const FIXTURE_CHECKOUT_URL = `https://shop.example/pay/${FIXTURE_ORDER_REF}`;
 /** The sign-in link a signed-out customer sees on the payment pages. */
 export const FIXTURE_SIGN_IN = `/login?returnTo=${encodeURIComponent(`/account/orders/${FIXTURE_ORDER_REF}`)}`;

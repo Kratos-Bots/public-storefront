@@ -340,6 +340,38 @@ describe('OrderPlacedPage', () => {
     });
   });
 
+  describe('with bank transfer details in navigation state', () => {
+    const transfer = { displayName: 'Bank transfer', amount: 46.03, currency: 'GBP', instructions: { 'Sort code': '04-00-04', 'Account number': '12345678' } };
+    const withTransfer = (search = '?order=REF3') => ({ pathname: '/order-placed', search, state: { transfer } });
+
+    it('shows the details directly, with sign-in as a secondary option and no pay-via-chat buttons', () => {
+      state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: 'https://t.me/shopbot' });
+      mountOrderPlaced(withTransfer());
+      expect(screen.getByText(/send the bank transfer using the details below/i)).toBeInTheDocument();
+      expect(screen.getByText('04-00-04')).toBeInTheDocument();
+      expect(screen.getByText('12345678')).toBeInTheDocument();
+      expect(screen.getByText(/amount to send/i)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /pay via/i })).toBeNull();
+      expect(screen.queryByText(/message us on whatsapp or telegram/i)).toBeNull();
+      const signIn = signInLink();
+      expect(signIn?.getAttribute('href')).toBe(SIGN_IN);
+    });
+
+    it('keeps one set of contact links, inside the card, with the reference pre-typed', () => {
+      state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: 'https://t.me/shopbot' });
+      mountOrderPlaced(withTransfer());
+      const links = screen.getAllByRole('link', { name: /whatsapp/i });
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute('href')).toContain('REF3');
+      expect(screen.getByTestId('placed-transfer')).toContainElement(links[0]);
+    });
+
+    it('ignores malformed details and falls back to the chat arrangement', () => {
+      mountOrderPlaced({ pathname: '/order-placed', search: '?order=REF9', state: { transfer: { displayName: 'x', amount: 1, instructions: { a: 1 } } } });
+      expect(screen.queryByTestId('placed-transfer')).toBeNull();
+    });
+  });
+
   it('signed out, accounts on: the sign-in link sits with the chat buttons', () => {
     state.settings = settings({ whatsapp: 'https://wa.me/447700900000', telegram: null });
     mountOrderPlaced('/order-placed?order=REF3');
