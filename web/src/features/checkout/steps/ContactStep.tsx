@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { StyleAttrs } from '@/builder/define.ts';
 import type { ContactModes } from '@/types/settings.ts';
 import type { CheckoutForm } from '@/features/checkout/form-state.ts';
+import { colissimoContactRequired } from '@/features/checkout/collection-mode.ts';
 import { Field } from '@/features/checkout/Field.tsx';
 import { PhoneField } from '@/features/checkout/PhoneField.tsx';
 import { useText } from '@/text/runtime.tsx';
@@ -86,6 +87,8 @@ export function ContactStep({ form, patch, errors, contactModes, guest, before, 
           onPhoneChange={(v) => patch({ phone: v })}
         />
       ) : null}
+
+      {colissimoContactRequired(form) ? <p className={classes.aside}>{t('checkout.contact.colissimoHint')}</p> : null}
 
       {guest ? (
         <p className={classes.aside}>

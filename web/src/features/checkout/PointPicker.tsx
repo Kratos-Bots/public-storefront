@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Field } from '@/features/checkout/Field.tsx';
+import { COLISSIMO_DIRECT, carrierLabel, pickNetwork } from '@/features/checkout/networks.ts';
 import { usePointSearch } from '@/features/checkout/usePointSearch.ts';
 import type { ServicePoint } from '@/types/service-points.ts';
 import { useText } from '@/text/runtime.tsx';
@@ -16,6 +17,8 @@ export interface PointPickerProps {
   seedPostcode?: string;
   onPostcodeChange: (postcode: string) => void;
   onChoose: (point: ServicePoint) => void;
+  /** Told which networks serve the country once the availability probe answers, so a saved point on a network no longer offered can be dropped. */
+  onNetworks?: (carriers: string[]) => void;
 }
 
 const pointAddress = (p: ServicePoint) =>
@@ -29,7 +32,7 @@ function PointLines({ point }: { point: ServicePoint }) {
       <span className={fields.choiceBody}>
         <span className={fields.choiceName}>{point.name}</span>
         <span className={fields.choiceNote}>{pointAddress(point)}</span>
-        <span className={fields.choiceNote}>{point.carrier}</span>
+        <span className={fields.choiceNote}>{carrierLabel(point.carrier)}</span>
       </span>
       {point.distance !== null ? (
         <span className={fields.choiceFigure}>{t('checkout.address.pointDistance', { km: (point.distance / 1000).toFixed(1) })}</span>
@@ -43,9 +46,14 @@ function PointLines({ point }: { point: ServicePoint }) {
  * and a list, like the shop's Telegram address form: no map. With a point
  * already chosen it shows that point and a Change action instead of the search.
  */
-export function PointPicker({ country, value, postcode, error, seedPostcode, onPostcodeChange, onChoose }: PointPickerProps) {
+export function PointPicker({ country, value, postcode, error, seedPostcode, onPostcodeChange, onChoose, onNetworks }: PointPickerProps) {
   const { t, tp, msg } = useText();
-  const { state, search } = usePointSearch(country);
+  const { state, networks, search, clear } = usePointSearch(country);
+  // Several networks serve the country: one tab each, the search covers the tab shown. One network: no tabs, as before.
+  const [network, setNetwork] = useState<string | null>(value?.carrier ?? null);
+  const tabs = networks !== null && networks.length > 1 ? networks : null;
+  const active = tabs ? pickNetwork(tabs, network) : null;
+  const tabList = useRef<HTMLDivElement>(null);
   // Open when there is nothing chosen yet, or when the shopper asked to change it.
   const [changing, setChanging] = useState(false);
   const searching = value === null || changing;
@@ -67,8 +75,30 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
     const query = postcode.trim();
     if (state.status === 'searching' && pending.current === query) return;
     pending.current = query;
-    search(postcode);
+    search(postcode, active);
   };
+
+  useEffect(() => {
+    if (networks) onNetworks?.(networks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
+  }, [networks]);
+
+  // Switching tab searches the new network at once when there is a postcode; the chosen point stays until another is picked.
+  const chooseNetwork = (carrier: string) => {
+    if (carrier === active) return;
+    setNetwork(carrier);
+    if (postcode.trim().length >= 2) search(postcode, carrier);
+    else clear();
+  };
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (!tabs || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    e.preventDefault();
+    const at = tabs.indexOf(active ?? tabs[0]!);
+    const to = tabs[(at + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]!;
+    chooseNetwork(to);
+    tabList.current?.querySelector<HTMLElement>('[data-network="' + to + '"]')?.focus();
+  };
+  const colissimoHint = (value?.carrier === COLISSIMO_DIRECT && !searching) || active === COLISSIMO_DIRECT;
 
   // Swapping between the summary and the search unmounts whatever had focus, so
   // hand focus to the thing that replaces it: the summary after a choice, the
@@ -102,6 +132,7 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
             </button>
           </div>
         </div>
+        {colissimoHint ? <p className={fields.hint}>{t('checkout.contact.colissimoHint')}</p> : null}
       </div>
     );
   }
@@ -119,6 +150,25 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
         >
           {t('checkout.address.pointKeep', { name: value.name })}
         </button>
+      ) : null}
+
+      {tabs ? (
+        <div className={fields.networks} role="tablist" aria-label={t('checkout.address.pointNetworks')} ref={tabList} onKeyDown={onTabKey}>
+          {tabs.map((carrier) => (
+            <button
+              type="button"
+              role="tab"
+              key={carrier}
+              data-network={carrier}
+              aria-selected={carrier === active}
+              tabIndex={carrier === active ? 0 : -1}
+              className={fields.network}
+              onClick={() => chooseNetwork(carrier)}
+            >
+              {carrierLabel(carrier)}
+            </button>
+          ))}
+        </div>
       ) : null}
 
       <div className={fields.pointSearch}>
@@ -189,6 +239,7 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
         </div>
       ) : null}
 
+      {colissimoHint ? <p className={fields.hint}>{t('checkout.contact.colissimoHint')}</p> : null}
       {error ? <span className={fields.error}>{msg(error)}</span> : null}
     </div>
   );

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  COUPON_CODE, installMocks, installTelegramStub, type InstallMocksOptions, type Layout, type MockHandle,
+  COUPON_CODE, FR_SERVICE_POINTS, installMocks, installTelegramStub, type InstallMocksOptions, type Layout, type MockHandle,
 } from './mocks.ts';
 import { FIXED_NOW, guestQuoteSettled } from './flows.ts';
 import { presetTheme } from './template-theme.ts';
@@ -33,6 +33,8 @@ interface OpenOptions {
   seed?: Record<string, unknown>;
   /** What the collection-point search answers with (see InstallMocksOptions.servicePoints). */
   servicePoints?: InstallMocksOptions['servicePoints'];
+  /** The networks the availability probe reports (see InstallMocksOptions.servicePointNetworks). */
+  servicePointNetworks?: InstallMocksOptions['servicePointNetworks'];
   tweakOrderDetail?: InstallMocksOptions['tweakOrderDetail'];
 }
 
@@ -98,6 +100,7 @@ async function open(page: Page, layout: Layout, set: PageSet | null, path: strin
     session: !o.guest && !o.telegram,
     pages: { [layout]: set },
     servicePoints: o.servicePoints,
+    servicePointNetworks: o.servicePointNetworks,
     tweakOrderDetail: o.tweakOrderDetail,
     tweakSettings: (s) => { if (o.guest) s.features.guestCheckout = true; o.tweakSettings?.(s); },
   });
@@ -491,6 +494,70 @@ test.describe('checkout · collection points', () => {
     await open(page, 'storefront', null, '/account/orders/K4M2QP');
     await expect(page.getByRole('heading', { name: 'Items' })).toBeVisible();
     await expect(page.getByText('Collect from')).toHaveCount(0);
+  });
+});
+
+// 4b — pick-up network tabs ----------------------------------------------------------------------------------
+
+test.describe('checkout · pick-up network tabs', () => {
+  const inFrance = (s: Parameters<NonNullable<OpenOptions['tweakSettings']>>[0]) => {
+    s.shipping = { countries: ['FR'], collectionCountries: ['FR'] };
+  };
+  const twoNetworks = { servicePoints: FR_SERVICE_POINTS, servicePointNetworks: ['mondial_relay', 'colissimo_direct'] };
+  const next = (page: Page) => page.getByRole('button', { name: 'Continue' }).click();
+
+  async function toPicker(page: Page, opts: Pick<OpenOptions, 'servicePoints' | 'servicePointNetworks'>) {
+    const { mocks } = await open(page, 'storefront', null, '/checkout', { tweakSettings: inFrance, ...opts });
+    await page.getByRole('textbox', { name: 'First name' }).fill('Ada');
+    await page.getByRole('textbox', { name: 'Surname' }).fill('Sterling');
+    await page.getByRole('textbox', { name: 'Email' }).fill('ada@example.invalid');
+    await page.getByRole('textbox', { name: 'Phone' }).fill('06 12 34 56 78');
+    await next(page);
+    await page.locator('label').filter({ hasText: /^Collection point$/ }).click();
+    return mocks;
+  }
+
+  test('two networks: a tab each, and each tab lists only its own points', async ({ page }) => {
+    const mocks = await toPicker(page, twoNetworks);
+    await expect(page.getByRole('tab')).toHaveText(['Mondial Relay', 'Colissimo']);
+    await page.getByRole('textbox', { name: 'Postcode' }).fill('75011');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(page.getByRole('radio', { name: /Tabac des Tilleuls/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Bureau de Poste Test/ })).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'Colissimo' }).click();
+    await expect(page.getByRole('radio', { name: /Bureau de Poste Test/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Tabac des Tilleuls/ })).toHaveCount(0);
+    await expect(page.getByText('Colissimo texts and emails the pick-up code — a mobile number is needed')).toBeVisible();
+
+    expect(mocks.state.servicePointProbes).toBe(1);
+    expect(mocks.state.servicePointSearches.map((q) => q.carrier)).toEqual(['mondial_relay', 'colissimo_direct']);
+    // Back to the first tab: answered from the page session's cache, no third request.
+    await page.getByRole('tab', { name: 'Mondial Relay' }).click();
+    await expect(page.getByRole('radio', { name: /Tabac des Tilleuls/ })).toBeVisible();
+    expect(mocks.state.servicePointSearches).toHaveLength(2);
+  });
+
+  test('one network: no tabs and the search names no network', async ({ page }) => {
+    const mocks = await toPicker(page, { servicePoints: FR_SERVICE_POINTS.filter((p) => p.carrier === 'mondial_relay'), servicePointNetworks: ['mondial_relay'] });
+    await expect(page.getByRole('tablist')).toHaveCount(0);
+    await page.getByRole('textbox', { name: 'Postcode' }).fill('75011');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(page.getByRole('radio', { name: /Tabac des Tilleuls/ })).toBeVisible();
+    expect(mocks.state.servicePointSearches).toEqual([{ country: 'FR', postalCode: '75011' }]);
+  });
+
+  test('a Colissimo point makes email and phone required, with the hint on the contact step', async ({ page }) => {
+    await toPicker(page, twoNetworks);
+    await page.getByRole('textbox', { name: 'Postcode' }).fill('75011');
+    await page.getByRole('tab', { name: 'Colissimo' }).click();
+    await page.locator('label').filter({ hasText: 'Bureau de Poste Test' }).click();
+    await expect(page.locator('[data-point-summary]')).toContainText('Colissimo');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByText('Colissimo texts and emails the pick-up code — a mobile number is needed')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Email' }).fill('');
+    await next(page);
+    await expect(page.getByText('Required')).toBeVisible();
   });
 });
 

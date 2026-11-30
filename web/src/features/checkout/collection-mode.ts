@@ -3,6 +3,7 @@
 // collection point or the choice, what a change to the form has to clear, and
 // what a collection order sends.
 import type { CheckoutForm } from '@/features/checkout/form-state.ts';
+import { COLISSIMO_DIRECT } from '@/features/checkout/networks.ts';
 import { normaliseShipCountries } from '@/features/checkout/ship-countries.ts';
 import type { QuoteInput, ShippingAddressInput } from '@/types/checkout.ts';
 import type { ContactFieldMode, StorefrontSettings } from '@/types/settings.ts';
@@ -102,4 +103,27 @@ export function collectionAddress(form: CheckoutForm): ShippingAddressInput | nu
     servicePointCarrier: point.carrier,
     servicePointName: point.name,
   };
+}
+
+/**
+ * A saved point (the form is restored from storage) on a network the shop's availability probe no longer
+ * offers is cleared, so it can never be submitted; the delivery option chosen for it goes with it. `offered`
+ * null = the probe has not answered (or failed): nothing is judged. Returns `form` itself when nothing changes.
+ */
+export function reconcileOfferedNetworks(form: CheckoutForm, offered: string[] | null): CheckoutForm {
+  if (offered === null || !form.servicePoint || offered.includes(form.servicePoint.carrier)) return form;
+  return { ...form, servicePoint: null, shippingOptionId: null };
+}
+
+/** Colissimo texts and emails the pick-up code, so a collection at one of its own points needs both contact details. */
+export function colissimoContactRequired(form: CheckoutForm): boolean {
+  return form.deliveryMethod === 'collection' && form.servicePoint?.carrier === COLISSIMO_DIRECT;
+}
+
+/** Which contact field one of the backend's Colissimo refusals is about ("Colissimo pickup needs a mobile number" / "…an email address"), if it is one. */
+export function colissimoContactField(message: string): 'phone' | 'email' | null {
+  if (!/colissimo pickup needs/i.test(message)) return null;
+  if (/mobile|phone/i.test(message)) return 'phone';
+  if (/email/i.test(message)) return 'email';
+  return null;
 }

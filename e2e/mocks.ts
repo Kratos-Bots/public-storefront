@@ -314,6 +314,8 @@ export interface InstallMocksOptions {
   cancelAnswers?: number | 'ok';
   /** What `GET storefront/service-points` answers with a postcode (default: three synthetic GB points). A number answers with that HTTP status instead. */
   servicePoints?: ServicePoint[] | number;
+  /** The networks the availability probe (no postcode) reports. Default: just the first point's network, so one list of mixed points shows no tabs; give several to get the network tabs. A search with `carrier` answers only that network's points. */
+  servicePointNetworks?: string[];
   /** Every quote (signed in or guest) answers `paymentMethods: []` with this `paymentMethodsUnavailable`, until a test sets `MockState.quoteUnavailable` to null. */
   partnerQuoteUnavailable?: PaymentMethodsUnavailable;
   /**
@@ -435,7 +437,9 @@ export interface MockState {
   /** Bodies posted to the signed-in quote route, for assertions. */
   quotes: Array<Record<string, unknown>>;
   /** The country and postcode of every collection-point search, in order. */
-  servicePointSearches: Array<{ country: string | null; postalCode: string }>;
+  servicePointSearches: Array<{ country: string | null; postalCode: string; carrier?: string }>;
+  /** How many availability probes (no postcode) the page has made. */
+  servicePointProbes: number;
   /** Bodies posted to the order's payment-method route (a method / coin / network selection). */
   methods: Array<Record<string, unknown>>;
   /** Bodies posted to the crypto-txid route, for assertions. */
@@ -593,6 +597,14 @@ export const DEFAULT_SERVICE_POINTS: ServicePoint[] = [
   { id: '9002', carrier: 'evri', name: 'Corner News', street: 'Vicar Lane', houseNumber: '2', postalCode: 'LS1 7JH', city: 'Leeds', country: 'GB', latitude: null, longitude: null, distance: 540 },
   { id: '9003', carrier: 'inpost', name: 'Station Locker', street: 'Station Road', houseNumber: '', postalCode: 'LS1 4DY', city: 'Leeds', country: 'GB', latitude: null, longitude: null, distance: null },
   { id: '9004', carrier: 'evri', name: 'Quayside Parcel Box', street: '', houseNumber: '', postalCode: 'LS1 5AB', city: 'Leeds', country: 'GB', latitude: null, longitude: null, distance: 910 },
+];
+
+/** Synthetic French points on two networks, for the network tabs (no real shop or address). Colissimo points carry a `type`. */
+export const FR_SERVICE_POINTS: ServicePoint[] = [
+  { id: 'R-100', carrier: 'mondial_relay', name: 'Tabac des Tilleuls', street: 'Rue des Tilleuls', houseNumber: '8', postalCode: '75011', city: 'Paris', country: 'FR', latitude: null, longitude: null, distance: 250, type: null },
+  { id: 'R-101', carrier: 'mondial_relay', name: 'Boutique du Canal', street: 'Quai du Canal', houseNumber: '3', postalCode: '75010', city: 'Paris', country: 'FR', latitude: null, longitude: null, distance: 600, type: null },
+  { id: 'C-200', carrier: 'colissimo_direct', name: 'Bureau de Poste Test', street: 'Rue de la Poste', houseNumber: '1', postalCode: '75011', city: 'Paris', country: 'FR', latitude: null, longitude: null, distance: 400, type: 'BPR' },
+  { id: 'C-201', carrier: 'colissimo_direct', name: 'Relais Coin de Rue', street: 'Avenue Test', houseNumber: '22', postalCode: '75012', city: 'Paris', country: 'FR', latitude: null, longitude: null, distance: 800, type: 'A2P' },
 ];
 
 /** The one discount code the mock knows: 10% off the goods, `NORTH10`. Any other code leaves the quote as served. */
@@ -840,6 +852,7 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
     guestQuotes: [],
     quotes: [],
     servicePointSearches: [],
+    servicePointProbes: 0,
     methods: [],
     txids: [],
     webappLogins: [],
@@ -1218,14 +1231,17 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
       const postalCode = query.get('postalCode');
       const country = query.get('country');
       const answer = options.servicePoints ?? DEFAULT_SERVICE_POINTS;
-      if (postalCode) state.servicePointSearches.push({ country, postalCode });
+      const carrier = query.get('carrier') ?? undefined;
+      if (postalCode) state.servicePointSearches.push({ country, postalCode, carrier });
+      else state.servicePointProbes += 1;
       if (typeof answer === 'number') {
         await route.fulfill({ status: answer, contentType: 'application/json', body: JSON.stringify({ success: false, data: null, error: 'Service point search is temporarily unavailable. Please try again.' }) });
         return;
       }
       // Only the asked country's points: a client that searches the wrong country finds nothing.
       const here = answer.filter((p) => p.country === country);
-      await envelope(route, { available: here.length > 0, carriers: [...new Set(here.map((p) => p.carrier))], points: postalCode ? here : [] });
+      const networks = options.servicePointNetworks ?? [...new Set(here.map((p) => p.carrier))].slice(0, 1);
+      await envelope(route, { available: here.length > 0, carriers: networks, points: postalCode ? here.filter((p) => !carrier || p.carrier === carrier) : [] });
       return;
     }
 
