@@ -201,7 +201,7 @@ function CheckoutFlow({ slots }: CheckoutPageProps) {
   const stepKind = order[step];
   useEffect(() => {
     if (!stack && stepKind) reportCheckoutStage(stageForStep(stepKind));
-  }, [stack, stepKind]);
+  }, [stack, stepKind, loggedIn]);
   useEffect(() => () => reportCheckoutStage('browsing'), []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
