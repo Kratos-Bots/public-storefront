@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import type { StyleAttrs } from '@/builder/define.ts';
 import type { CheckoutForm } from '@/features/checkout/form-state.ts';
 import { Field } from '@/features/checkout/Field.tsx';
+import { reconcileOfferedNetworks } from '@/features/checkout/collection-mode.ts';
 import { PointPicker } from '@/features/checkout/PointPicker.tsx';
 import { CountrySelect, countryName } from '@/features/checkout/CountrySelect.tsx';
 import { addressLabels } from '@/features/checkout/address-profiles.ts';
@@ -101,6 +102,10 @@ export function AddressStep({ form, patch, errors, notice, before, after, rootAt
           error={errors.servicePoint}
           onPostcodeChange={(v) => patch({ pointPostcode: v })}
           onChoose={(point) => patch({ servicePoint: point })}
+          // A point saved from an earlier visit on a network the shop no longer offers is dropped, never submitted.
+          onNetworks={(carriers) => {
+            if (reconcileOfferedNetworks(form, carriers) !== form) patch({ servicePoint: null });
+          }}
         />
       ) : (
         <>

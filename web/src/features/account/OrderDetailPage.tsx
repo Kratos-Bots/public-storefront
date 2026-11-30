@@ -24,6 +24,7 @@ import { paymentMovedOn, paymentSignature } from '@/features/order-status/paymen
 import { countryName } from '@/features/checkout/CountrySelect.tsx';
 import { OrderPaymentCard, type PaymentRead } from '@/features/account/OrderPaymentCard.tsx';
 import { methodLabel } from '@/features/account/payment-method-name.ts';
+import { carrierLabel } from '@/features/checkout/networks.ts';
 import { isOwed, shownPayments, silentParts, partitionOrderItems, sideDraws } from '@/features/account/order-layout.ts';
 import { clearTitleFocus, takeTitleFocus } from '@/features/account/title-focus.ts';
 import { dismissForThisLoad } from '@/features/unpaid-prompt/useUnpaidOrder.ts';
@@ -40,16 +41,6 @@ import type { BlockRenderContext, SlotRender } from '@/builder/define.ts';
 import type { OrderDetail, OrderShipment } from '@/types/orders.ts';
 import type { ShipmentStatus } from '@/types/public-order.ts';
 import classes from '@/features/account/OrderDetail.module.css';
-
-/**
- * A collection point's carrier arrives as the carrier's slug ('evri'), where a parcel's carrier arrives named
- * ('Evri'). Anything already cased is left alone; a short lowercase slug is an acronym (dpd, ups), a longer one a name.
- */
-function carrierLabel(carrier: string): string {
-  const c = carrier.trim();
-  if (c !== c.toLowerCase()) return c;
-  return c.length <= 3 ? c.toUpperCase() : methodLabel(c);
-}
 
 function paymentTone(status: string): Tone {
   if (status === 'completed') return 'success';

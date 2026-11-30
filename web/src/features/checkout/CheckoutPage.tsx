@@ -34,7 +34,7 @@ import {
 } from '@/features/checkout/schemas.ts';
 import { applyShipCountries } from '@/features/checkout/ship-countries.ts';
 import { useShipSource } from '@/features/checkout/ship-source.ts';
-import { collectionAddress, modeForCountry, pickerCountries, quoteDeliveryFields, reconcileDelivery, reconcileWarehouse, shipListsOf } from '@/features/checkout/collection-mode.ts';
+import { collectionAddress, colissimoContactField, colissimoContactRequired, modeForCountry, pickerCountries, quoteDeliveryFields, reconcileDelivery, reconcileWarehouse, shipListsOf } from '@/features/checkout/collection-mode.ts';
 import { useQuote } from '@/features/checkout/useQuote.ts';
 import { warehouseBody } from '@/api/warehouse-param.ts';
 import { useWarehouseId, useWarehouseOrdering } from '@/features/warehouses/use-warehouse.ts';
@@ -376,9 +376,11 @@ function CheckoutFlow({ slots }: CheckoutPageProps) {
 
   // A carrier texts the pick-up code: while the order is a collection, the phone is required.
   const collecting = form.deliveryMethod === 'collection';
+  // Colissimo emails the code as well as texting it, so its points need both.
+  const colissimo = colissimoContactRequired(form);
   const effectiveContactModes = useMemo(
-    () => (collecting ? { ...contactModes, phoneMode: 'required' as const } : contactModes),
-    [contactModes, collecting],
+    () => (collecting ? { ...contactModes, phoneMode: 'required' as const, ...(colissimo ? { emailMode: 'required' as const } : {}) } : contactModes),
+    [contactModes, collecting, colissimo],
   );
   const contactSchema = useMemo(
     () => buildContactSchema(effectiveContactModes, { guest }),
@@ -696,7 +698,16 @@ function CheckoutFlow({ slots }: CheckoutPageProps) {
         lockTimer.current = setTimeout(() => setLocked(false), LOCK_MS);
       } else {
         if (err instanceof ApiError && err.isWarehouseOrderingPaused) void queryClient.invalidateQueries({ queryKey: ['warehouses'] });
-        setSubmitError(failureText(err, t('checkout.errors.placeFailed')));
+        const text = failureText(err, t('checkout.errors.placeFailed'));
+        setSubmitError(text);
+        // The backend's own Colissimo refusals name the field to fix: show them there too, on the contact step.
+        const field = err instanceof ApiError ? colissimoContactField(err.message) : null;
+        const contactAt = order.indexOf('contact');
+        if (field && contactAt >= 0) {
+          setErrors({ [field]: text });
+          setStep(contactAt);
+          focusCard();
+        }
       }
     } finally {
       submitLatch.current = false;

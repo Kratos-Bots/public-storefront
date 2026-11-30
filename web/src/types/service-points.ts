@@ -12,5 +12,7 @@ export interface ServicePoint {
   longitude: number | null;
   /** Metres from the searched postcode, when the carrier reports it. */
   distance: number | null;
+  /** The kind of point where the network reports one (Colissimo: BPR post office, A2P relay shop, PCS/CMT locker); null otherwise. */
+  type?: string | null;
 }
 export interface ServicePointSearch { available: boolean; carriers: string[]; points: ServicePoint[] }

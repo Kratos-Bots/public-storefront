@@ -108,8 +108,12 @@ export function useQuote(form: CheckoutForm, { guest, turnstileToken, paused = f
       : base;
   }, [form.country, form.couponCode, form.shippingOptionId, form.useStoreCredit, form.deliveryMethod, form.servicePoint, guest, lines, warehouse]);
 
-  const [debounced] = useDebouncedValue(hashInput, DEBOUNCE_MS);
-  const hash = useMemo(() => JSON.stringify(debounced), [debounced]);
+  // Debounced as its serialisation, not as the object: a render that rebuilds `hashInput` with the same contents
+  // (the cart store handing back a fresh `lines` array when placing an order syncs the server cart) must not
+  // restart the window, or the quote for a just-made choice slips past `paused` on some runs and not others.
+  const inputHash = useMemo(() => JSON.stringify(hashInput), [hashInput]);
+  const [hash] = useDebouncedValue(inputHash, DEBOUNCE_MS);
+  const debounced = useMemo(() => JSON.parse(hash) as HashInput, [hash]);
   const queryKey = useMemo<QueryKey>(() => ['quote', guest, hash], [guest, hash]);
 
   const runQuote = (token: string | undefined) => {

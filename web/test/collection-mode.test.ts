@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FORM, type CheckoutForm } from '@/features/checkout/form-state.ts';
 import {
-  collectionAddress, modeForCountry, pickerCountries, quoteDeliveryFields, reconcileDelivery, reconcileWarehouse, shipListsOf,
+  collectionAddress, colissimoContactField, colissimoContactRequired, modeForCountry, reconcileOfferedNetworks, pickerCountries, quoteDeliveryFields, reconcileDelivery, reconcileWarehouse, shipListsOf,
 } from '@/features/checkout/collection-mode.ts';
 import type { ServicePoint } from '@/types/service-points.ts';
 
@@ -157,5 +157,49 @@ describe('reconcileWarehouse', () => {
     expect(reconcileWarehouse(home, 2).servicePoint).toBeNull();
     const coll = form({ deliveryMethod: 'collection', servicePoint: point(), shippingOptionId: 5 });
     expect(reconcileWarehouse(coll, 2)).toMatchObject({ servicePoint: point(), shippingOptionId: null });
+  });
+});
+
+describe('reconcileOfferedNetworks (a saved point on a network that is no longer offered)', () => {
+  const saved = (over: Partial<CheckoutForm> = {}) =>
+    form({ country: 'FR', deliveryMethod: 'collection', servicePoint: point({ carrier: 'colissimo_direct', country: 'FR' }), shippingOptionId: 7, ...over });
+
+  it('clears a point whose network the probe no longer offers, and the option chosen for it', () => {
+    const next = reconcileOfferedNetworks(saved(), ['mondial_relay']);
+    expect(next.servicePoint).toBeNull();
+    expect(next.shippingOptionId).toBeNull();
+  });
+  it('clears the point when the probe offers no network at all', () => {
+    expect(reconcileOfferedNetworks(saved(), []).servicePoint).toBeNull();
+  });
+  it('keeps a point on an offered network, returning the same form', () => {
+    const f = saved();
+    expect(reconcileOfferedNetworks(f, ['mondial_relay', 'colissimo_direct'])).toBe(f);
+  });
+  it('does nothing while the probe has not answered (null) or when there is no point', () => {
+    const f = saved();
+    expect(reconcileOfferedNetworks(f, null)).toBe(f);
+    const none = saved({ servicePoint: null });
+    expect(reconcileOfferedNetworks(none, ['mondial_relay'])).toBe(none);
+  });
+  it('a point cleared this way is never submitted: the collection address is null', () => {
+    expect(collectionAddress(reconcileOfferedNetworks(saved(), ['mondial_relay']))).toBeNull();
+  });
+});
+
+describe('colissimoContactRequired', () => {
+  it('is true only for a collection order at a La Poste direct point', () => {
+    expect(colissimoContactRequired(form({ deliveryMethod: 'collection', servicePoint: point({ carrier: 'colissimo_direct' }) }))).toBe(true);
+    expect(colissimoContactRequired(form({ deliveryMethod: 'collection', servicePoint: point({ carrier: 'mondial_relay' }) }))).toBe(false);
+    expect(colissimoContactRequired(form({ deliveryMethod: 'home', servicePoint: point({ carrier: 'colissimo_direct' }) }))).toBe(false);
+    expect(colissimoContactRequired(form())).toBe(false);
+  });
+});
+
+describe('colissimoContactField', () => {
+  it('maps the backend refusals to the field to fix', () => {
+    expect(colissimoContactField('Colissimo pickup needs a mobile number')).toBe('phone');
+    expect(colissimoContactField('Colissimo pickup needs an email address')).toBe('email');
+    expect(colissimoContactField('Something else needs an email address')).toBeNull();
   });
 });
