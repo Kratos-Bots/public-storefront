@@ -42,6 +42,7 @@ import { useCurrency } from '@/features/warehouses/use-currency.ts';
 import { resolveCheckoutOutcome } from '@/features/checkout/outcome.ts';
 import { GuestTurnstile, type GuestTurnstileHandle } from '@/features/checkout/GuestTurnstile.tsx';
 import { CHECKOUT_VIEWS, InertActionBand } from '@/features/checkout/checkout-parts.tsx';
+import { reportCheckoutStage, stageForStep } from '@/features/checkout/report-stage.ts';
 import { STEP_META } from '@/features/checkout/step-meta.ts';
 import { defaultSlotRenders } from '@/builder/render.tsx';
 import { useBuilderMode } from '@/builder/mode.ts';
@@ -196,6 +197,12 @@ function CheckoutFlow({ slots }: CheckoutPageProps) {
     return reconcileWarehouse(reconcileDelivery(seeded, seeded, shipLists, phoneMode), warehouse);
   });
   const [step, setStep] = useState(0);
+  // Tell the admin's Live Carts which step the shopper is on; leaving the page goes back to browsing.
+  const stepKind = order[step];
+  useEffect(() => {
+    if (!stack && stepKind) reportCheckoutStage(stageForStep(stepKind));
+  }, [stack, stepKind]);
+  useEffect(() => () => reportCheckoutStage('browsing'), []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

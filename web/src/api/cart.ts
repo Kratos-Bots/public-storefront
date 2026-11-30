@@ -22,3 +22,23 @@ export async function putGuestCart(items: CartLineInput[]): Promise<void> {
 export async function deleteGuestCart(): Promise<void> {
   await api.delete('storefront/guest-cart');
 }
+
+// Which checkout step the shopper is on, for the admin's Live Carts page. Best-effort: both answer
+// 204, are never read back, and any failure (the guest one 404s while the shop is private) is swallowed.
+export type CheckoutStage = 'browsing' | 'address' | 'shipping' | 'payment';
+
+export async function putCartStage(stage: CheckoutStage): Promise<void> {
+  try {
+    await api.put('storefront/cart/stage', { json: { stage } });
+  } catch {
+    /* best-effort */
+  }
+}
+
+export async function putGuestCartStage(stage: CheckoutStage): Promise<void> {
+  try {
+    await api.put('storefront/guest-cart/stage', { json: { stage } });
+  } catch {
+    /* best-effort */
+  }
+}
