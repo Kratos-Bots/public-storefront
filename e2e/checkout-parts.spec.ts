@@ -186,6 +186,15 @@ const BASE_BODY = {
   shippingAddress: { firstName: 'Ada', surname: 'Sterling', addressLine1: '14 Kirkgate', city: 'Leeds', zip: 'LS1 6BY', country: 'GB' },
 };
 
+/**
+ * The quote priced for the picked option (debounced 300 ms) has been asked for. The walk reaches Review in about that
+ * long, so without this a Place order click races the debounce: the order lands first (and `paused` drops the quote) on
+ * some runs and not others, and two walks' quote lists differ by that one request.
+ */
+async function shippingQuoted(mocks: MockHandle): Promise<void> {
+  await expect.poll(() => mocks.state.quotes.at(-1)).toMatchObject({ shippingOptionId: 11 });
+}
+
 /** The cart is spent and the saved checkout form is gone. */
 async function expectSpent(page: Page): Promise<void> {
   const left = await page.evaluate(() => ({
@@ -202,6 +211,7 @@ test.describe('checkout · the default arrangement sends what v0.7.0 sent', () =
     test(`${layout} · signed in: the order, and the requests, equal the no-page-set checkout`, async ({ page, browser }) => {
       const first = await open(page, layout, defaultCheckoutSet(layout), '/checkout', { width: 390 });
       await walk(page, { order: LEGAL_STEP_ORDERS[0]! });
+      await shippingQuoted(first.mocks);
       await placeOrder(page, 'account');
       await expectSpent(page);
       expect(first.mocks.state.checkouts).toHaveLength(1);
@@ -218,6 +228,7 @@ test.describe('checkout · the default arrangement sends what v0.7.0 sent', () =
         const p2 = await ctx.newPage();
         const second = await open(p2, layout, null, '/checkout', { width: 390 });
         await walk(p2, { order: LEGAL_STEP_ORDERS[0]! });
+        await shippingQuoted(second.mocks);
         await placeOrder(p2, 'account');
         expect(second.mocks.state.checkouts[0]).toEqual(first.mocks.state.checkouts[0]);
         expect(second.mocks.state.quotes).toEqual(first.mocks.state.quotes);

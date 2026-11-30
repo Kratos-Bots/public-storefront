@@ -175,6 +175,29 @@ describe('useQuote (logged-in)', () => {
     expect(call.items).toBeUndefined();
   });
 
+  // Placing an order syncs the server cart, which hands the store a fresh `lines` array with the same contents.
+  // That must not restart the debounce: the quote for a just-chosen shipping option would otherwise slip past the
+  // moment the order lands (`paused`), and go out on some runs and not others.
+  it('a cart refresh with the same contents does not restart the debounce window', async () => {
+    useCartStore.setState({ lines: [line(1, 2)] });
+    const { rerender } = renderHook(({ f }: { f: CheckoutForm }) => useQuote(f, { guest: false }), {
+      wrapper,
+      initialProps: { f: form({ country: 'GB' }) },
+    });
+    await settle();
+    expect(quoteMock).toHaveBeenCalledTimes(1);
+
+    rerender({ f: form({ country: 'GB', shippingOptionId: 11 }) });
+    await settle(250);
+    act(() => { useCartStore.setState({ lines: [line(1, 2)] }); });
+    // A new form object with the same fields is no change either.
+    rerender({ f: form({ country: 'GB', shippingOptionId: 11 }) });
+    await settle(60);
+
+    expect(quoteMock).toHaveBeenCalledTimes(2);
+    expect(quoteMock).toHaveBeenLastCalledWith(expect.objectContaining({ shippingOptionId: 11 }));
+  });
+
   describe('collection points', () => {
     const point = (carrier: string, id = '1') => ({
       id, carrier, name: 'Shop', street: 'Kirkgate', houseNumber: '14', postalCode: 'LS1 6BY',
