@@ -362,7 +362,7 @@ test.describe('checkout · collection points', () => {
     await expect(page.getByText('Corner News')).toBeVisible();
 
     await placeOrder(page, 'account');
-    expect(mocks.state.servicePointSearches).toEqual([{ country: 'GB', postalCode: 'LS1 6BY' }]);
+    expect(mocks.state.servicePointSearches).toEqual([{ country: 'GB', postalCode: 'LS1 6BY', carrier: 'inpost' }]);
     await expect.poll(() => mocks.state.quotes.at(-1)).toMatchObject({ country: 'GB', deliveryMethod: 'collection', servicePointCarrier: 'evri' });
     expect(mocks.state.checkouts[0]!.shippingAddress).toEqual({
       firstName: 'Ada', surname: 'Sterling', addressLine1: 'Vicar Lane 2', addressLine2: null, addressLine3: null,
@@ -538,13 +538,13 @@ test.describe('checkout · pick-up network tabs', () => {
     expect(mocks.state.servicePointSearches).toHaveLength(2);
   });
 
-  test('one network: no tabs and the search names no network', async ({ page }) => {
+  test('one network: no tabs, and the search names that network', async ({ page }) => {
     const mocks = await toPicker(page, { servicePoints: FR_SERVICE_POINTS.filter((p) => p.carrier === 'mondial_relay'), servicePointNetworks: ['mondial_relay'] });
     await expect(page.getByRole('tablist')).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Postcode' }).fill('75011');
     await page.getByRole('button', { name: 'Search' }).click();
     await expect(page.getByRole('radio', { name: /Tabac des Tilleuls/ })).toBeVisible();
-    expect(mocks.state.servicePointSearches).toEqual([{ country: 'FR', postalCode: '75011' }]);
+    expect(mocks.state.servicePointSearches).toEqual([{ country: 'FR', postalCode: '75011', carrier: 'mondial_relay' }]);
   });
 
   test('a Colissimo point makes email and phone required, with the hint on the contact step', async ({ page }) => {

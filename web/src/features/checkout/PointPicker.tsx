@@ -48,11 +48,13 @@ function PointLines({ point }: { point: ServicePoint }) {
  */
 export function PointPicker({ country, value, postcode, error, seedPostcode, onPostcodeChange, onChoose, onNetworks }: PointPickerProps) {
   const { t, tp, msg } = useText();
-  const { state, networks, search, clear } = usePointSearch(country);
+  const { state, networks, probeSettled, search, clear } = usePointSearch(country);
   // Several networks serve the country: one tab each, the search covers the tab shown. One network: no tabs, as before.
   const [network, setNetwork] = useState<string | null>(value?.carrier ?? null);
   const tabs = networks !== null && networks.length > 1 ? networks : null;
-  const active = tabs ? pickNetwork(tabs, network) : null;
+  // Whenever the probe named a network the search is for one, even when it is the only one: a country served
+  // only by Colissimo has nothing to find without it. No answer (probe failed, nothing offered): no carrier.
+  const active = networks !== null && networks.length > 0 ? pickNetwork(networks, network) : null;
   const tabList = useRef<HTMLDivElement>(null);
   // Open when there is nothing chosen yet, or when the shopper asked to change it.
   const [changing, setChanging] = useState(false);
@@ -60,6 +62,8 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
   // Two pickers on one page (the builder canvas stacks the steps) must not share a radio group.
   const groupName = useId();
   const pending = useRef<string | null>(null);
+  // A search asked for before the probe answered waits for it, so it is never sent without its network.
+  const [queued, setQueued] = useState(false);
 
   useEffect(() => {
     if (!postcode && value === null && seedPostcode) onPostcodeChange(seedPostcode);
@@ -74,9 +78,21 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
   const runSearch = () => {
     const query = postcode.trim();
     if (state.status === 'searching' && pending.current === query) return;
+    if (!probeSettled) {
+      setQueued(true);
+      return;
+    }
     pending.current = query;
     search(postcode, active);
   };
+
+  useEffect(() => {
+    if (!queued || !probeSettled) return;
+    setQueued(false);
+    pending.current = postcode.trim();
+    search(postcode, active);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once the probe settles
+  }, [queued, probeSettled]);
 
   useEffect(() => {
     if (networks) onNetworks?.(networks);
@@ -194,7 +210,7 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
           className={fields.pointSearchButton}
           data-sf-part="button"
           data-variant="default"
-          aria-disabled={state.status === 'searching' ? 'true' : undefined}
+          aria-disabled={state.status === 'searching' || queued ? 'true' : undefined}
           onClick={runSearch}
         >
           {t('checkout.address.pointSearch')}
@@ -202,8 +218,8 @@ export function PointPicker({ country, value, postcode, error, seedPostcode, onP
       </div>
 
       <div aria-live="polite">
-        {state.status === 'idle' ? <p className={fields.hint}>{t('checkout.address.pointPrompt')}</p> : null}
-        {state.status === 'searching' ? <p className={fields.hint}>{t('checkout.address.pointSearching')}</p> : null}
+        {state.status === 'idle' && !queued ? <p className={fields.hint}>{t('checkout.address.pointPrompt')}</p> : null}
+        {state.status === 'searching' || (queued && state.status === 'idle') ? <p className={fields.hint}>{t('checkout.address.pointSearching')}</p> : null}
         {state.status === 'results' ? <p className={fields.hint}>{tp('checkout.address.pointFound', state.points.length)}</p> : null}
         {state.status === 'empty' ? <p className={fields.hint}>{t('checkout.address.pointEmpty')}</p> : null}
         {state.status === 'error' ? (

@@ -37,11 +37,14 @@ const usable = (found: ServicePointSearch): ServicePoint[] =>
 export function usePointSearch(country: string): {
   state: PointSearchState;
   networks: string[] | null;
+  /** True once the availability probe has answered or failed: until then the network to search is not known. */
+  probeSettled: boolean;
   search: (postcode: string, carrier?: string | null) => void;
   clear: () => void;
 } {
   const [state, setState] = useState<PointSearchState>(IDLE);
   const [probed, setProbed] = useState<{ country: string; carriers: string[] } | null>(null);
+  const [failedFor, setFailedFor] = useState<string | null>(null);
   const seq = useRef(0);
   const inFlight = useRef<AbortController | null>(null);
 
@@ -69,7 +72,9 @@ export function usePointSearch(country: string): {
         cache.set(key, found);
         setProbed({ country, carriers: found.available ? found.carriers : [] });
       },
-      () => undefined,
+      () => {
+        if (!controller.signal.aborted) setFailedFor(country);
+      },
     );
     return () => controller.abort();
   }, [country]);
@@ -113,5 +118,6 @@ export function usePointSearch(country: string): {
     setState(IDLE);
   }, []);
 
-  return { state, networks: probed && probed.country === country ? probed.carriers : null, search, clear };
+  const networks = probed && probed.country === country ? probed.carriers : null;
+  return { state, networks, probeSettled: networks !== null || failedFor === country, search, clear };
 }

@@ -42,7 +42,7 @@ describe('PointPicker', () => {
     postcodeMock.mockResolvedValueOnce({ available: true, carriers: ['inpost'], points: [point(), point({ id: '2', name: 'News Plus', distance: null })] });
     mount({ postcode: 'LS1 6BY' });
     await search();
-    expect(postcodeMock).toHaveBeenCalledWith('GB', 'LS1 6BY', undefined, expect.any(AbortSignal));
+    expect(postcodeMock).toHaveBeenCalledWith('GB', 'LS1 6BY', 'inpost', expect.any(AbortSignal));
     const rows = screen.getAllByRole('radio');
     expect(rows).toHaveLength(2);
     expect(screen.getByText('Tesco Express')).toBeTruthy();
@@ -171,6 +171,7 @@ describe('PointPicker', () => {
     let resolve!: (v: Awaited<ReturnType<typeof searchServicePoints>>) => void;
     postcodeMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     mount({ postcode: 'LS1 6BY' });
+    await act(async () => {}); // the availability probe answers
     const button = screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement;
     fireEvent.click(button);
     expect(button.disabled).toBe(false);
@@ -185,6 +186,47 @@ describe('PointPicker', () => {
   it('shows the step’s error', () => {
     mount({ error: 'Choose a collection point' });
     expect(screen.getByText('Choose a collection point')).toBeTruthy();
+  });
+});
+
+describe('PointPicker with a single network', () => {
+  it('sends the only network as the carrier and lists its points, with no tabs', async () => {
+    probe = { available: true, carriers: ['colissimo_direct'], points: [] };
+    postcodeMock.mockResolvedValueOnce({
+      available: true,
+      carriers: ['colissimo_direct'],
+      points: [point({ carrier: 'colissimo_direct', name: 'Relais du Parc' })],
+    });
+    mount({ country: 'FR', postcode: '75001' });
+    await act(async () => {});
+    await search();
+    expect(postcodeMock).toHaveBeenCalledTimes(1);
+    expect(postcodeMock).toHaveBeenCalledWith('FR', '75001', 'colissimo_direct', expect.any(AbortSignal));
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByText('Relais du Parc')).toBeTruthy();
+  });
+
+  it('a search asked for before the probe answers waits for it and is sent once, with the network', async () => {
+    let answer!: (v: ServicePointSearch) => void;
+    vi.mocked(searchServicePoints).mockImplementation(((c: string, p?: string, car?: string, s?: AbortSignal) =>
+      p ? postcodeMock(c, p, car, s) : new Promise((r) => { answer = r; })) as typeof searchServicePoints);
+    postcodeMock.mockResolvedValueOnce({ available: true, carriers: ['colissimo_direct'], points: [point({ carrier: 'colissimo_direct' })] });
+    mount({ country: 'FR', postcode: '75001' });
+    await search();
+    expect(postcodeMock).not.toHaveBeenCalled();
+    await act(async () => { answer({ available: true, carriers: ['colissimo_direct'], points: [] }); });
+    expect(postcodeMock).toHaveBeenCalledTimes(1);
+    expect(postcodeMock).toHaveBeenCalledWith('FR', '75001', 'colissimo_direct', expect.any(AbortSignal));
+  });
+
+  it('still searches, without a carrier, when the probe fails', async () => {
+    vi.mocked(searchServicePoints).mockImplementation(((c: string, p?: string, car?: string, s?: AbortSignal) =>
+      p ? postcodeMock(c, p, car, s) : Promise.reject(new Error('down'))) as typeof searchServicePoints);
+    postcodeMock.mockResolvedValueOnce({ available: true, carriers: [], points: [point()] });
+    mount({ postcode: 'LS1' });
+    await act(async () => {});
+    await search();
+    expect(postcodeMock).toHaveBeenCalledWith('GB', 'LS1', undefined, expect.any(AbortSignal));
   });
 });
 

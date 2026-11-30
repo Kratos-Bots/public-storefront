@@ -314,7 +314,7 @@ export interface InstallMocksOptions {
   cancelAnswers?: number | 'ok';
   /** What `GET storefront/service-points` answers with a postcode (default: three synthetic GB points). A number answers with that HTTP status instead. */
   servicePoints?: ServicePoint[] | number;
-  /** The networks the availability probe (no postcode) reports. Default: just the first point's network, so one list of mixed points shows no tabs; give several to get the network tabs. A search with `carrier` answers only that network's points. */
+  /** The networks the availability probe (no postcode) reports. Default: just the first point's network, so one list of mixed points shows no tabs; give several to get the network tabs. With several networks a search with `carrier` answers only that network's points; with one, the carrier is sent (as the picker always names it) but every point is answered. */
   servicePointNetworks?: string[];
   /** Every quote (signed in or guest) answers `paymentMethods: []` with this `paymentMethodsUnavailable`, until a test sets `MockState.quoteUnavailable` to null. */
   partnerQuoteUnavailable?: PaymentMethodsUnavailable;
@@ -1241,7 +1241,7 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
       // Only the asked country's points: a client that searches the wrong country finds nothing.
       const here = answer.filter((p) => p.country === country);
       const networks = options.servicePointNetworks ?? [...new Set(here.map((p) => p.carrier))].slice(0, 1);
-      await envelope(route, { available: here.length > 0, carriers: networks, points: postalCode ? here.filter((p) => !carrier || p.carrier === carrier) : [] });
+      await envelope(route, { available: here.length > 0, carriers: networks, points: postalCode ? here.filter((p) => !carrier || networks.length < 2 || p.carrier === carrier) : [] });
       return;
     }
 
