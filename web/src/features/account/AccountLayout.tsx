@@ -1,9 +1,10 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { accessGate } from '@/app/access-gate.ts';
-import { useSessionStore } from '@/stores/session.ts';
+import { selectIsLoggedIn, useSessionStore } from '@/stores/session.ts';
 import { formatDate } from '@/lib/format.ts';
 import { useProfile } from '@/features/account/queries.ts';
+import { useQuotes } from '@/features/account/quotes-queries.ts';
 import { useSupportReachable } from '@/features/support/queries.ts';
 import { creditOnly, loyaltyOn } from '@/types/profile.ts';
 import { textKey, useText } from '@/text/runtime.tsx';
@@ -17,6 +18,7 @@ import classes from '@/features/account/Account.module.css';
 
 const TABS = [
   { to: '/account/orders', label: textKey('account.nav.orders') },
+  { to: '/account/quotes', label: textKey('account.nav.quotes') },
   { to: '/account/loyalty', label: textKey('account.nav.loyalty'), creditLabel: textKey('account.nav.storeCredit') },
   { to: '/account/referrals', label: textKey('account.nav.referrals') },
   { to: '/account/profile', label: textKey('account.nav.profile') },
@@ -29,10 +31,13 @@ export function isOrderDetailPath(pathname: string): boolean {
   return /^\/account\/orders\/[^/]+\/?$/.test(pathname);
 }
 
+/** A quote's own page is read the same way: on its own, with a link back to the list. */
+const isSingleDocPath = (pathname: string): boolean => isOrderDetailPath(pathname) || /^\/account\/quotes\/[^/]+\/?$/.test(pathname);
+
 function GreetingView({ styleAttrs }: PartViewProps) {
   const { t, tp } = useText();
   const { name, standing, pathname } = AccountFamily.useData();
-  if (isOrderDetailPath(pathname)) return null;
+  if (isSingleDocPath(pathname)) return null;
   return (
     <header className={classes.letterhead} {...styleAttrs}>
       <span className={classes.eyebrow}>{t('account.layout.eyebrow')}</span>
@@ -53,10 +58,13 @@ function TabsView({ styleAttrs }: PartViewProps) {
   const { t } = useText();
   const { pathname, loyaltyOn: showLoyalty, creditOnly: showCredit } = AccountFamily.useData();
   const showSupport = useSupportReachable();
-  if (isOrderDetailPath(pathname)) return null;
+  // The rail only asks once there is a session (the page builder previews it without one).
+  const loggedIn = useSessionStore(selectIsLoggedIn);
+  const showQuotes = (useQuotes(loggedIn).data?.length ?? 0) > 0;
+  if (isSingleDocPath(pathname)) return null;
   return (
     <nav className={classes.tabs} aria-label={t('account.nav.ariaLabel')} {...styleAttrs}>
-      {TABS.filter((tab) => (tab.to === '/account/loyalty' ? showLoyalty || showCredit : tab.to !== '/help' || showSupport)).map((tab) => (
+      {TABS.filter((tab) => (tab.to === '/account/loyalty' ? showLoyalty || showCredit : tab.to === '/account/quotes' ? showQuotes : tab.to !== '/help' || showSupport)).map((tab) => (
         <NavLink
           key={tab.to}
           to={tab.to}
@@ -113,7 +121,7 @@ export function AccountLayout({ children, slots, docKey = 'account.orders' }: { 
 
   return (
     <AccountFamily.Provider value={value}>
-      <div className={isOrderDetailPath(location.pathname) ? `${classes.account} ${classes.accountOrder}` : classes.account}>
+      <div className={isSingleDocPath(location.pathname) ? `${classes.account} ${classes.accountOrder}` : classes.account}>
         {head()}
         <div key={location.pathname} className={FADE}>
           {children ?? <Outlet />}

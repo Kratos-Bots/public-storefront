@@ -3,6 +3,7 @@ import { defineTextArea } from '@/text/define.ts';
 /** Area `account`: the signed-in shopper's account pages (orders, loyalty, referrals, profile). */
 export default defineTextArea('account', {
   'nav.orders': { en: 'Orders', max: 30 },
+  'nav.quotes': { en: 'Quotes', max: 30 },
   'nav.loyalty': { en: 'Loyalty', max: 30 },
   'nav.storeCredit': { en: 'Store credit', max: 30 },
   'nav.referrals': { en: 'Referrals', max: 30 },

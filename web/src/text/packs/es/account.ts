@@ -3,6 +3,7 @@ import type { AreaPack } from '@/text/packs/index.ts';
 
 export default {
   "account.nav.orders": "Pedidos",
+  "account.nav.quotes": "Presupuestos",
   "account.nav.loyalty": "Fidelidad",
   "account.nav.storeCredit": "Crédito en tienda",
   "account.nav.referrals": "Referidos",
