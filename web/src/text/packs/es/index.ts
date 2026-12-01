@@ -12,6 +12,7 @@ import tracking from '@/text/packs/es/tracking.ts';
 import reviews from '@/text/packs/es/reviews.ts';
 import faq from '@/text/packs/es/faq.ts';
 import support from '@/text/packs/es/support.ts';
+import quotes from '@/text/packs/es/quotes.ts';
 import verify from '@/text/packs/es/verify.ts';
 import wholesale from '@/text/packs/es/wholesale.ts';
 import webapp from '@/text/packs/es/webapp.ts';
@@ -36,6 +37,7 @@ const pack: Pack = Object.freeze({
   ...reviews,
   ...faq,
   ...support,
+  ...quotes,
   ...verify,
   ...wholesale,
   ...webapp,

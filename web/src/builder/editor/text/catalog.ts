@@ -46,6 +46,7 @@ export const AREA_TITLES: Record<string, string> = {
   reviews: 'Reviews',
   faq: 'FAQ',
   support: 'Support',
+  quotes: 'Quotes',
   verify: 'Product check',
   wholesale: 'Wholesale',
   webapp: 'Telegram buttons',

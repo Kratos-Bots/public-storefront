@@ -11,10 +11,13 @@ import { OrderLinkRedirect } from '@/app/OrderLinkRedirect.tsx';
 import { BuilderRoute } from '@/app/builder-route.tsx';
 import { PuckPage, PuckShell } from '@/builder/runtime.tsx';
 import { customPageKey, type FixedRouteKey } from '@/builder/types.ts';
+import { AccountLayout } from '@/features/account/AccountLayout.tsx';
 import { PageSkeleton } from '@/components/PageSkeleton.tsx';
 import { useUiStore } from '@/stores/ui.ts';
 
 const ReviewsPage = lazy(() => import('@/features/reviews/ReviewsPage.tsx').then((m) => ({ default: m.ReviewsPage })));
+const QuotesPage = lazy(() => import('@/features/account/QuotesPage.tsx').then((m) => ({ default: m.QuotesPage })));
+const QuoteDetailPage = lazy(() => import('@/features/account/QuoteDetailPage.tsx').then((m) => ({ default: m.QuoteDetailPage })));
 const HelpPage = lazy(() => import('@/features/support/HelpPage.tsx').then((m) => ({ default: m.HelpPage })));
 const NewTicketPage = lazy(() => import('@/features/support/NewTicketPage.tsx').then((m) => ({ default: m.NewTicketPage })));
 const TicketPage = lazy(() => import('@/features/support/TicketPage.tsx').then((m) => ({ default: m.TicketPage })));
@@ -157,6 +160,27 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="/account/orders" replace /> },
           { path: 'orders', ...page('account.orders') },
           { path: 'orders/:ref', ...page('account.order') },
+          // Not page-builder documents: plain routes, drawn in the account's own frame so they sit with the other sections.
+          {
+            path: 'quotes',
+            element: (
+              <AccountLayout>
+                <Suspense fallback={<PageSkeleton inline />}>
+                  <QuotesPage />
+                </Suspense>
+              </AccountLayout>
+            ),
+          },
+          {
+            path: 'quotes/:ref',
+            element: (
+              <AccountLayout>
+                <Suspense fallback={<PageSkeleton inline />}>
+                  <QuoteDetailPage />
+                </Suspense>
+              </AccountLayout>
+            ),
+          },
           { path: 'loyalty', ...page('account.loyalty') },
           { path: 'referrals', ...page('account.referrals') },
           { path: 'profile', ...page('account.profile') },

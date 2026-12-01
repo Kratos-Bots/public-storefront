@@ -1,6 +1,7 @@
 /** Editor-only notes for area `account`: where each line appears, in shopper words (Text panel). */
 export default {
   'nav.orders': 'Account section tab, and the small label on the orders error and empty screens',
+  'nav.quotes': 'Account section tab, shown only while the shop has open quotes for the shopper',
   'nav.loyalty': 'Account section tab, and the small label on the loyalty error screen',
   'nav.storeCredit': 'Account section tab shown in place of Loyalty when the shopper\'s group has loyalty switched off but they still hold store credit',
   'nav.referrals': 'Account section tab, and the small label on the referrals error screen',
