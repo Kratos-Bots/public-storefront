@@ -1002,9 +1002,13 @@ is. With the flag on:
   incomplete family); a sold-out one stays selectable and says "{value} — out of stock". If any member lacks an option
   another has, a member has no options, or two members have the same values, the picker is one select of the members' own
   names. Option names and values are the shop's own text and are not translated.
-- Choosing keeps the other options where the variation exists, else moves to the first one that does. It goes to
-  `/p/<id>` (or `?p=<id>` in the sheet) as a replace, so Back leaves the product, and the page does not fall back to a
-  skeleton while the product request is slow. An old `/p/<id>` link to any variation opens it with its values selected.
+- Choosing keeps the other options where the variation exists, else moves to the first one that does. An old `/p/<id>`
+  link to any variation opens it with its values selected, even when it is out of stock. In the editor a choice (in the
+  exact preview) switches "Preview with" to that variation instead of navigating.
+- The picker cannot be hidden per screen size: `ProductOptions` has no Visibility setting, and on the storefront page a
+  hidden group (at any depth) around it fails the rules (`hidden-required:ProductGroup`), because it is the only way to
+  reach the other variations. The sheet draws a placed part as nothing, so the rule does not apply there (`noHideOnly`).
+- A family only available to pre-order is not "in stock" (so no Low stock flag) and not sold out: it keeps "Choose options".
 
 `ProductCoa` is deliberately **not** in those defaults. It draws the product's latest lab report (certificate
 of analysis, `Product.coas`) as one compact `data-sf-part="card"` (purity and amount as centred headline figures, batch and test date as small label-value pairs
