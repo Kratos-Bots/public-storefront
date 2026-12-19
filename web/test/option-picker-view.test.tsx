@@ -155,7 +155,7 @@ describe('the product page picker', () => {
     fireEvent.change(select, { target: { value: 'm' } });
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/p/12?ref=abc'));
     expect(screen.getByTestId('where')).toHaveAttribute('data-type', 'REPLACE');
-    expect(state.navigations.at(-1)).toEqual(['/p/12?ref=abc', { replace: true, preventScrollReset: true }]);
+    expect(state.navigations.at(-1)).toEqual(['/p/12?ref=abc', { replace: true, preventScrollReset: true, flushSync: true }]);
   });
 
   it('shows the chosen product at once while its request is pending: no skeleton, focus stays', async () => {
