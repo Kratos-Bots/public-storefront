@@ -53,7 +53,21 @@ describe('groupVariations', () => {
   it('counts a pre-order as buyable', () => {
     const g = groupVariations([variation(1, { inStock: false }), variation(2, { inStock: false, isPreorder: true })])[0];
     expect(g.id).toBe(2);
-    expect(g.inStock).toBe(true);
+    expect(g.isPreorder).toBe(true);
+  });
+  it('a family only available to pre-order has nothing in stock and no low-stock flag', () => {
+    const g = groupVariations([variation(1, { inStock: false, isPreorder: true, lowStockAlert: true }), variation(2, { inStock: false, isPreorder: true, lowStockAlert: true })])[0];
+    expect([g.inStock, g.isPreorder, g.lowStockAlert]).toEqual([false, true, false]);
+  });
+  it('a pre-order next to an in-stock member is in stock, not pre-order, and low only when the in-stock ones are', () => {
+    const low = groupVariations([variation(1, { lowStockAlert: true }), variation(2, { inStock: false, isPreorder: true, lowStockAlert: true })])[0];
+    expect([low.inStock, low.isPreorder, low.lowStockAlert]).toEqual([true, false, false]);
+    const plain = groupVariations([variation(1), variation(2, { inStock: false, isPreorder: true, lowStockAlert: true })])[0];
+    expect([plain.inStock, plain.lowStockAlert]).toEqual([true, false]);
+  });
+  it('an inactive member with stock does not make the family in stock', () => {
+    const g = groupVariations([variation(1, { isActive: false }), variation(2, { inStock: false })])[0];
+    expect(g.inStock).toBe(false);
   });
   it('opens the first member, out of stock, when none can be bought', () => {
     const g = groupVariations([variation(1, { inStock: false }), variation(2, { inStock: false })])[0];

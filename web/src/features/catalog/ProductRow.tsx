@@ -206,7 +206,7 @@ function RowChoose({ styleAttrs }: PartViewProps) {
   const { paused } = useWarehouseOrdering();
   const { t } = useText();
   // Nothing to buy in the family: the button still opens the product, in the out-of-stock action's look and words.
-  const soldOut = !product.inStock;
+  const soldOut = !product.inStock && !product.isPreorder;
   return features.ordering && !paused ? (
     <div className={classes.gutter} {...styleAttrs}>
       <button

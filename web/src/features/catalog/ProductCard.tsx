@@ -141,7 +141,7 @@ function ChooseOptions({ product, styleAttrs }: { product: ListedProduct; styleA
   if (!features.ordering || paused) return null;
   // Nothing to buy in the family: the link still opens the product, but wears the out-of-stock action's look and words.
   // `data-disabled` is the skin templates paint for a disabled button; the link itself is not disabled.
-  const soldOut = !product.inStock;
+  const soldOut = !product.inStock && !product.isPreorder;
   const label = t('common.product.outOfStock');
   return (
     <Link

@@ -256,6 +256,23 @@ describe('a sold-out family', () => {
     expect(onSelect.mock.calls[0]![0].id).toBe(10);
   });
 
+  it('a pre-order only family is not sold out: Choose options, with Pre-order and no Low stock', () => {
+    settings(true);
+    const pre = groupVariations(family({ inStock: false, isPreorder: true, lowStockAlert: true }))[0]!;
+    render(<MantineProvider env="test"><MemoryRouter><ProductCard product={pre} /></MemoryRouter></MantineProvider>);
+    const link = screen.getByRole('link', { name: 'Choose options — Trail Oats' });
+    expect(link).not.toHaveAttribute('data-disabled');
+    expect(screen.getByText('Pre-order')).toBeInTheDocument();
+    expect(screen.queryByText(/low stock/i)).toBeNull();
+  });
+
+  it('row: a pre-order only family keeps the Choose options name', () => {
+    settings(true, { layout: 'menu' });
+    const pre = groupVariations(family({ inStock: false, isPreorder: true }))[0]!;
+    render(<MantineProvider env="test"><MemoryRouter><ProductRow product={pre} onSelect={vi.fn()} /></MemoryRouter></MantineProvider>);
+    expect(screen.getByRole('button', { name: 'Choose options — Trail Oats' })).toBeInTheDocument();
+  });
+
   it('a family with something to buy keeps "Choose options"', () => {
     settings(true);
     render(<MantineProvider env="test"><MemoryRouter><ProductCard product={groupVariations(family())[0]!} /></MemoryRouter></MantineProvider>);

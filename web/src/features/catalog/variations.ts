@@ -32,8 +32,9 @@ function fold(parentId: number, members: Product[]): ListedProduct {
     ...opener,
     name, displayName: name, shortDisplayName: null, sku: '',
     price: positive.length ? Math.min(...positive) : 0,
-    inStock: buyable.length > 0, isActive: members.some((m) => m.isActive),
-    isPreorder: every((m) => m.isPreorder), lowStockAlert: every((m) => m.lowStockAlert),
+    // Pre-orders are buyable but are not stock: inStock counts only active members that really have some.
+    inStock: members.some((m) => m.isActive && m.inStock), isActive: members.some((m) => m.isActive),
+    isPreorder: every((m) => m.isPreorder), lowStockAlert: every((m) => m.inStock && m.lowStockAlert),
     promotions: onEvery,
     shortDescription: shared((m) => m.shortDescription), description: shared((m) => m.description),
     pricingTiers: [], minOrderQuantity: null, maxOrderQuantity: null, coas: [], upsellProductIds: [],
