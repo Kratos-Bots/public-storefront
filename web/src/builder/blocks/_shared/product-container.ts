@@ -32,6 +32,9 @@ export const PRODUCT_CONTAINER: ContainerSpec = {
   required: ['ProductTitle', 'ProductPrice', 'ProductAddToCart'],
   // ProductGroup is a wrapper: the sheet's default uses two (spec §5.1), so groups are not unique.
   unique: PARTS,
+  // The page has one picker for the family: hidden on a screen size, the other variations cannot be reached there. The sheet draws a placed part as nothing, so hiding it costs nothing.
+  noHide: ['ProductOptions'],
+  noHideOnly: { ProductOptions: ['storefront'] },
   legacyProps: ['gallery', 'bulkPricing', 'provenance', 'upsells'],
   insertSlot: 'main',
 };

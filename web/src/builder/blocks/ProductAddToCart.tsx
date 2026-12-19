@@ -8,7 +8,7 @@ export const block = defineBlock<{ id: string }>({
   name: 'ProductAddToCart', label: 'Add to cart button', category: 'part', part: { family: 'product' },
   layouts: ['storefront'], routeBound: false, slots: [],
   style: styleSupport('root', [...BOX]),
-  text: ['product.add.*', 'common.product.*'],
+  text: ['product.add.*', 'product.options.*', 'common.product.*'],
   schema: z.object({}), defaultProps: {},
   render: (p) => <ProductFamily.PartHost name="ProductAddToCart" props={p as Record<string, unknown>} styleAttrs={p.puck.style} />,
 });
