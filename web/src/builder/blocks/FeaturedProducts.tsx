@@ -4,6 +4,7 @@ import { defineBlock } from '@/builder/define.ts';
 import { PRODUCT_CARD_TEXT } from '@/builder/blocks/_shared/text-patterns.ts';
 import { useBuilderMode } from '@/builder/mode.ts';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
+import { useVariationPicker } from '@/features/catalog/variations.ts';
 import { useText } from '@/text/runtime.tsx';
 import { PageSkeleton } from '@/components/PageSkeleton.tsx';
 import { pickFeatured, type FeaturedQuery } from '@/builder/blocks/_shared/featured.ts';
@@ -18,12 +19,13 @@ type Props = { id: string; title: string } & FeaturedQuery;
 
 function FeaturedView({ title, styleAttrs, ...query }: Omit<Props, 'id'> & { styleAttrs?: StyleAttrs }) {
   const catalog = useCatalog();
+  const grouped = useVariationPicker();
   const { editing } = useBuilderMode();
   const { t } = useText();
   const picked = useMemo(
-    () => (catalog.data ? pickFeatured(catalog.data.products, catalog.data.categories, query) : []),
+    () => (catalog.data ? pickFeatured(catalog.data.products, catalog.data.categories, query, grouped) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the query is plain data; serialise it
-    [catalog.data, JSON.stringify(query)],
+    [catalog.data, grouped, JSON.stringify(query)],
   );
   if (catalog.isPending) return <PageSkeleton inline />;
   if (picked.length === 0) {

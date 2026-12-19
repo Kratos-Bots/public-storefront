@@ -7,8 +7,9 @@ import { CatalogueFamily, type CatalogueData, type GridSlots } from '@/builder/f
 import { containsType, NO_SILENT, slotShows, type FamilyValue, type PartViewProps } from '@/builder/parts.ts';
 import { defaultSlotRenders } from '@/builder/render.tsx';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
+import { groupVariations, useVariationPicker } from '@/features/catalog/variations.ts';
 import { buildCategoryTree } from '@/features/catalog/category-tree.ts';
-import { categoryCounts, filterProducts, findCategoryBySlugOrId } from '@/features/catalog/filter.ts';
+import { categoryCounts, filterProducts, findCategoryBySlugOrId, listedCount } from '@/features/catalog/filter.ts';
 import { CatalogCategoriesView, CatalogEmptyView, CatalogSearchView } from '@/features/catalog/catalogue-parts.tsx';
 import { FilterDrawer } from '@/features/catalog/FilterDrawer.tsx';
 import { ProductCard } from '@/features/catalog/ProductCard.tsx';
@@ -29,9 +30,9 @@ const EAGER_CARDS = 4;
 const CATEGORIES_SILENT: ReadonlySet<string> = new Set(['CatalogCategories']);
 
 function GridIntro() {
-  const { products, tree } = CatalogueFamily.useData();
+  const { total, tree } = CatalogueFamily.useData();
   const { brand, welcomeMessage } = useSettings();
-  return <Slot name="CatalogHero" surface="grid" tagline={brand.tagline} welcomeMessage={welcomeMessage} productCount={products.length} categoryCount={tree.length} />;
+  return <Slot name="CatalogHero" surface="grid" tagline={brand.tagline} welcomeMessage={welcomeMessage} productCount={total} categoryCount={tree.length} />;
 }
 
 function GridTitle({ styleAttrs }: PartViewProps) {
@@ -96,21 +97,24 @@ export function ProductGrid({ slots }: { slots?: GridSlots } = {}) {
   const { search, setSearch } = useShellSearch();
   const { categorySlug } = useParams();
   const catalog = useCatalog();
+  const grouped = useVariationPicker();
   const { showCategoryPicker } = useCoreOptions();
   const { t } = useText();
 
   const products = useMemo(() => catalog.data?.products ?? [], [catalog.data]);
   const categories = useMemo(() => catalog.data?.categories ?? [], [catalog.data]);
   const tree = useMemo(
-    () => buildCategoryTree(categories, categoryCounts(products)),
-    [categories, products],
+    () => buildCategoryTree(categories, categoryCounts(products, grouped)),
+    [categories, products, grouped],
   );
   const active = categorySlug ? findCategoryBySlugOrId(categories, categorySlug) : undefined;
   const unknownCategory = !!categorySlug && !active;
-  const visible = useMemo(
-    () => filterProducts(products, categories, { categoryId: active?.id ?? null, search }),
-    [products, categories, active?.id, search],
-  );
+  // Filter and search first, then fold: the card describes the members that passed.
+  const visible = useMemo(() => {
+    const found = filterProducts(products, categories, { categoryId: active?.id ?? null, search });
+    return grouped ? groupVariations(found) : found;
+  }, [products, categories, active?.id, search, grouped]);
+  const total = useMemo(() => listedCount(products, grouped), [products, grouped]);
   const navigate = useNavigate();
   const imageless = visible.length > 0 && visible.every((p) => p.imageProductId === null);
 
@@ -134,7 +138,7 @@ export function ProductGrid({ slots }: { slots?: GridSlots } = {}) {
   const s = slots ?? legacy!;
   const query = search.trim();
   const data: CatalogueData = {
-    surface: 'grid', products, tree, active, unknownCategory, visible, groups: [], search, query, setSearch, imageless, glyphs: false,
+    surface: 'grid', products, tree, active, unknownCategory, visible, total, groups: [], search, query, setSearch, imageless, glyphs: false,
     openProduct: (p) => navigate(`/p/${p.id}`),
   };
   const all = [...s.top.items, ...s.rail.items, ...s.main.items];
@@ -149,7 +153,7 @@ export function ProductGrid({ slots }: { slots?: GridSlots } = {}) {
           {railShows ? s.rail() : null}
           {s.main({ className: classes.column })}
         </div>
-        {showCategoryPicker && containsType(all, 'CatalogCategories') ? <FilterDrawer tree={tree} total={products.length} activeId={active?.id ?? null} /> : null}
+        {showCategoryPicker && containsType(all, 'CatalogCategories') ? <FilterDrawer tree={tree} total={total} activeId={active?.id ?? null} /> : null}
       </div>
     </CatalogueFamily.Provider>
   );

@@ -185,3 +185,9 @@
     align-items: flex-start;
   }
 }
+
+/* The folded card's "Choose options" is a link wearing the quick-add's skin: no underline, centred label. */
+.choose {
+  text-decoration: none;
+  white-space: nowrap;
+}

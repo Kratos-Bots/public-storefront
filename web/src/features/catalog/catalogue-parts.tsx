@@ -21,9 +21,9 @@ export function CatalogSearchView({ styleAttrs }: PartViewProps) {
 
 /** Nothing when the category picker is off (spec §5.2). */
 export function CatalogCategoriesView({ styleAttrs }: PartViewProps) {
-  const { tree, products, active } = CatalogueFamily.useData();
+  const { tree, total, active } = CatalogueFamily.useData();
   const { showCategoryPicker } = useCoreOptions();
-  return showCategoryPicker ? <CategoryNav tree={tree} total={products.length} activeId={active?.id ?? null} navAttrs={styleAttrs} /> : null;
+  return showCategoryPicker ? <CategoryNav tree={tree} total={total} activeId={active?.id ?? null} navAttrs={styleAttrs} /> : null;
 }
 
 /** Unknown category / no matches / empty category — nothing otherwise. The list tests its groups, the grid its products. */

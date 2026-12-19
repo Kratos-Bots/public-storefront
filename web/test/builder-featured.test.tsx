@@ -61,3 +61,25 @@ describe('pickFeatured dedupe', () => {
     expect(out.map((p) => p.id)).toEqual([1, 2]);
   });
 });
+
+describe('pickFeatured with variations', () => {
+  const fam = [
+    { ...product(10, 'Trail Oats S', 2), parentId: 100, parentName: 'Trail Oats', sortOrder: 1 },
+    { ...product(11, 'Trail Oats M', 2), parentId: 100, parentName: 'Trail Oats', sortOrder: 2 },
+  ];
+  const list = [...fam, product(3, 'Rye Flakes', 2), product(4, 'Sea Salt', 2)];
+  const category = { source: 'category' as const, items: [], categoryId: 2, limit: 2 };
+  it('groups a category rail first and applies the limit to families', () => {
+    const out = pickFeatured(list, CATEGORIES, category, true);
+    expect(out.map((p) => p.id)).toEqual([10, 3]);
+    expect(out[0]!.variationGroup?.members).toHaveLength(2);
+  });
+  it('is unchanged without grouping', () => {
+    expect(pickFeatured(list, CATEGORIES, category).map((p) => p.id)).toEqual([10, 11]);
+  });
+  it('keeps a picked variation exact even when grouping', () => {
+    const out = pickFeatured(list, CATEGORIES, { source: 'picked', items: [{ productId: 11 }], categoryId: null, limit: 4 }, true);
+    expect(out[0]!.id).toBe(11);
+    expect(out[0]!.variationGroup).toBeUndefined();
+  });
+});

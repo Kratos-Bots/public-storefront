@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bySortOrder, categoryCounts, filterProducts, findCategoryBySlugOrId, upsellsFor } from '@/features/catalog/filter.ts';
+import { bySortOrder, categoryCounts, filterProducts, findCategoryBySlugOrId, listedCount, upsellsFor } from '@/features/catalog/filter.ts';
 import type { Catalog, Category, Product } from '@/types/catalog.ts';
 
 function product(overrides: Partial<Product> & { id: number }): Product {
@@ -148,5 +148,19 @@ describe('upsellsFor', () => {
   it('returns an empty array when there is no catalog yet', () => {
     const p = product({ id: 10, upsellProductIds: [1, 2] });
     expect(upsellsFor(p, undefined)).toEqual([]);
+  });
+});
+
+describe('grouped counts', () => {
+  const fam = (id: number, categoryId: number | null, parentId: number | null) => product({ id, categoryId, parentId });
+  it('counts a family once per category, and every product when not grouped', () => {
+    const list = [fam(1, 5, 100), fam(2, 5, 100), fam(3, 5, null), fam(4, 6, 100)];
+    expect([...categoryCounts(list)]).toEqual([[5, 3], [6, 1]]);
+    expect([...categoryCounts(list, true)]).toEqual([[5, 2], [6, 1]]);
+  });
+  it('lists a family as one', () => {
+    const list = [fam(1, 5, 100), fam(2, 5, 100), fam(3, 5, null), fam(4, 6, 101)];
+    expect(listedCount(list, false)).toBe(4);
+    expect(listedCount(list, true)).toBe(3);
   });
 });

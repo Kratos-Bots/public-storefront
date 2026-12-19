@@ -7,8 +7,9 @@ import { CatalogueFamily, type CatalogueData, type ListSlots } from '@/builder/f
 import type { FamilyValue, PartViewProps } from '@/builder/parts.ts';
 import { defaultSlotRenders } from '@/builder/render.tsx';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
+import { groupVariations, useVariationPicker } from '@/features/catalog/variations.ts';
 import { buildCategoryTree } from '@/features/catalog/category-tree.ts';
-import { categoryCounts, filterProducts, findCategoryBySlugOrId } from '@/features/catalog/filter.ts';
+import { categoryCounts, filterProducts, findCategoryBySlugOrId, listedCount } from '@/features/catalog/filter.ts';
 import { groupProducts } from '@/features/catalog/group.ts';
 import { treeHasEmoji } from '@/features/catalog/CategoryNav.tsx';
 import { CatalogCategoriesView, CatalogEmptyView, CatalogSearchView } from '@/features/catalog/catalogue-parts.tsx';
@@ -26,7 +27,7 @@ import type { Product } from '@/types/catalog.ts';
 import classes from '@/features/catalog/ProductList.module.css';
 
 function ListTitle({ styleAttrs }: PartViewProps) {
-  const { active, visible, products, unknownCategory } = CatalogueFamily.useData();
+  const { active, visible, total, unknownCategory } = CatalogueFamily.useData();
   const { showPageTitle } = useCoreOptions();
   const { t, tp } = useText();
   // A category we can't resolve has no honest heading or count — the empty state
@@ -43,12 +44,12 @@ function ListTitle({ styleAttrs }: PartViewProps) {
         {showPageTitle ? (
           <p className={classes.tally}>
             <span className={classes.shown}>{visible.length}</span>
-            {visible.length === products.length ? (
-              <span className={classes.tallyUnit}>{tp('catalog.list.unit', products.length)}</span>
+            {visible.length === total ? (
+              <span className={classes.tallyUnit}>{tp('catalog.list.unit', total)}</span>
             ) : (
               <>
                 <span className={classes.tallyUnit}>{t('catalog.list.of')}</span>
-                <span>{products.length}</span>
+                <span>{total}</span>
               </>
             )}
           </p>
@@ -59,10 +60,10 @@ function ListTitle({ styleAttrs }: PartViewProps) {
 }
 
 function ListIntro() {
-  const { products, tree, unknownCategory } = CatalogueFamily.useData();
+  const { total, tree, unknownCategory } = CatalogueFamily.useData();
   const { brand, welcomeMessage } = useSettings();
   return unknownCategory ? null : (
-    <Slot name="CatalogHero" surface="list" tagline={brand.tagline} welcomeMessage={welcomeMessage} productCount={products.length} categoryCount={tree.length} />
+    <Slot name="CatalogHero" surface="list" tagline={brand.tagline} welcomeMessage={welcomeMessage} productCount={total} categoryCount={tree.length} />
   );
 }
 
@@ -121,18 +122,21 @@ export function ProductList({ slots }: { slots?: ListSlots } = {}) {
   const { categorySlug } = useParams();
   const [params, setParams] = useSearchParams();
   const catalog = useCatalog();
+  const grouped = useVariationPicker();
   const { showCategoryPicker, showCategoryEmoji } = useCoreOptions();
   const { t } = useText();
 
   const products = useMemo(() => catalog.data?.products ?? [], [catalog.data]);
   const categories = useMemo(() => catalog.data?.categories ?? [], [catalog.data]);
-  const tree = useMemo(() => buildCategoryTree(categories, categoryCounts(products)), [categories, products]);
+  const tree = useMemo(() => buildCategoryTree(categories, categoryCounts(products, grouped)), [categories, products, grouped]);
   const active = categorySlug ? findCategoryBySlugOrId(categories, categorySlug) : undefined;
   const unknownCategory = !!categorySlug && !active;
-  const visible = useMemo(
-    () => filterProducts(products, categories, { categoryId: active?.id ?? null, search }),
-    [products, categories, active?.id, search],
-  );
+  // Filter and search first, then fold: the row describes the members that passed.
+  const visible = useMemo(() => {
+    const found = filterProducts(products, categories, { categoryId: active?.id ?? null, search });
+    return grouped ? groupVariations(found) : found;
+  }, [products, categories, active?.id, search, grouped]);
+  const total = useMemo(() => listedCount(products, grouped), [products, grouped]);
   const groups = useMemo(() => groupProducts(visible, tree, t), [visible, tree, t]);
 
   // `?p=` is the sheet's open state, so the product is shareable, and Back closes it.
@@ -170,7 +174,7 @@ export function ProductList({ slots }: { slots?: ListSlots } = {}) {
 
   const s = slots ?? legacy!;
   const data: CatalogueData = {
-    surface: 'list', products, tree, active, unknownCategory, visible, groups, search, query: search.trim(), setSearch,
+    surface: 'list', products, tree, active, unknownCategory, visible, total, groups, search, query: search.trim(), setSearch,
     imageless: false, glyphs: showCategoryEmoji && treeHasEmoji(tree), openProduct: (p) => showProduct(p),
   };
 
@@ -183,7 +187,7 @@ export function ProductList({ slots }: { slots?: ListSlots } = {}) {
           onClose={closeProduct}
           onSelect={(product) => showProduct(product, true)}
         />
-        {showCategoryPicker ? <FilterSheet tree={tree} total={products.length} activeId={active?.id ?? null} /> : null}
+        {showCategoryPicker ? <FilterSheet tree={tree} total={total} activeId={active?.id ?? null} /> : null}
       </div>
     </CatalogueFamily.Provider>
   );

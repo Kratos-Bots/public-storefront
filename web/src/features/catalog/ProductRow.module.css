@@ -262,3 +262,8 @@
     transition: none;
   }
 }
+
+/* The folded row's chevron: the arrow that opens, pointing the way the row goes. */
+.choose svg {
+  transform: rotate(-90deg);
+}
