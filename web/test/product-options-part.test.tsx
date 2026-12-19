@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -19,6 +19,11 @@ import { BLOCKS } from '@/builder/registry.ts';
 import { part } from '@/builder/parts.ts';
 import { ProductDetailSheet } from '@/features/catalog/ProductDetailSheet.tsx';
 import { useProductView } from '@/features/catalog/use-catalog.ts';
+import { EditorBlock } from '@/builder/editor/EditorBlock.tsx';
+import { ProductFamily } from '@/builder/families.ts';
+import { PAGE_VIEWS } from '@/features/catalog/ProductDetailPage.tsx';
+import { productData } from '@/features/catalog/product-parts.tsx';
+import { buildPicker } from '@/features/catalog/option-picker.ts';
 import { EMPTY_ROOT, type ComponentData, type LayoutKind, type PuckDoc } from '@/builder/types.ts';
 
 const S1 = variation(10, { size: 'S', pack: 'Single', price: 12 });
@@ -105,6 +110,27 @@ describe('the ProductOptions part', () => {
     const select = await screen.findByRole('combobox', { name: 'Size' });
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(select.closest('[class*="footer"]')).not.toBeNull();
+  });
+});
+
+describe('the part in the editor canvas', () => {
+  const inCanvas = (options: Parameters<typeof productData>[3]) => render(
+    <MantineProvider env="test"><MemoryRouter>
+      <ProductFamily.Provider value={{ data: productData(S1, [], undefined, options), views: PAGE_VIEWS }}>
+        <EditorBlock def={BLOCKS.ProductOptions!} props={{ ...BLOCKS.ProductOptions!.defaultProps, id: 'po', puck: {}, editMode: true }} docKey="product" layout="storefront" />
+      </ProductFamily.Provider>
+    </MemoryRouter></MantineProvider>,
+  );
+
+  it('a placed part for a product without a family shows the short editor hint, like the other empty parts', async () => {
+    const { container } = inCanvas(undefined);
+    await waitFor(() => expect(container.querySelector('[data-sf-builder-empty]')).toHaveTextContent('Option picker has nothing to show yet'));
+  });
+
+  it('and the picker itself when the product has a family', () => {
+    const { container } = inCanvas({ axes: buildPicker(FAMILY, 10), choose: () => {}, auto: false });
+    expect(screen.getByRole('combobox', { name: 'Size' })).toBeInTheDocument();
+    expect(container.querySelector('[data-sf-builder-empty]')).toBeNull();
   });
 });
 

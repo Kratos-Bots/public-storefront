@@ -233,7 +233,8 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
   const mediaShows = slotShows(s.media.items, NO_SILENT);
   // Side by side, an automatically placed report goes under the photo so it is in view without scrolling; stacked
   // (a phone) it stays after the details. Either way it renders in exactly one place.
-  const coaUnderImage = twoColumns && mediaShows && autoCoa;
+  const twoColumnsWithMedia = twoColumns && mediaShows;
+  const coaUnderImage = twoColumnsWithMedia && autoCoa;
   return (
     <ProductFamily.Provider value={value}>
       <article className={`${classes.page} ${FADE}`}>
@@ -250,13 +251,15 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
           ) : null}
           {coaUnderImage ? (
             s.main({ className: classes.detail })
-          ) : autoCoa ? (
+          ) : autoCoa || (options !== undefined && !twoColumnsWithMedia) ? (
             // The owner's parts keep the exact element `s.main({ className })` draws (in the editor that is the
             // DropZone itself, so they stay its direct children), and the report follows in an outer column with
-            // the same gap. Only a product that has a report gets this wrapper.
+            // the same gap. Only a product that has a report gets this wrapper, and a product with the option picker
+            // always does: the report can arrive with the request's answer after a choice, and a wrapper that
+            // appears then would remount the parts (the picker loses focus).
             <div className={classes.detail}>
               {s.main({ className: classes.detail })}
-              <PageCoa props={{}} />
+              {autoCoa ? <PageCoa props={{}} /> : null}
             </div>
           ) : (
             s.main({ className: classes.detail })

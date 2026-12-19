@@ -970,7 +970,9 @@ contact links or curated upsells). Defaults — *storefront*: `top` [Breadcrumbs
 `ProductOptions` (the variation picker, drawn only when `features.variationPicker` is on and the product has a family of
 two or more listed variations) is not in those defaults either. On the page it is drawn by the Add to cart view itself,
 directly above the button (full line, wherever the button sits), unless the owner has placed the part anywhere in the
-slots, in which case only that one draws; a page design with neither a placed part nor an Add to cart part shows no picker.
+slots, in which case only that one draws. `ProductAddToCart` is required on the page, so a stored page design without it is
+replaced by the built-in page (with the picker above its button); only an unguarded document (a unit test) can have neither, and
+then draws no picker.
 On the sheet the container draws it once in the pinned footer above Add to cart (compact, at most 45% of the sheet), whether
 or not the part is placed, and a placed part draws nothing there. The family comes from the full catalogue list
 (`familyMembers`); choosing a value replaces the history entry (`/p/<id>` with the query string kept, no scroll reset; the

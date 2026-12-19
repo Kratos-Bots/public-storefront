@@ -295,6 +295,31 @@ describe('the product page picker', () => {
   });
 });
 
+describe('a late lab report', () => {
+  const COA = { id: 1, lab: 'Example Labs', sampleName: null, mgAmount: 10, purity: 99.1, batch: 'B-1', testDate: '12 March 2026', reportUrl: 'https://example.com/r/1', fileKey: null };
+
+  it.each([[false], [true]])('arriving with the answer does not move the picker (wide=%s)', async (wide) => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: wide && q.includes('48em'), media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      const answer = deferred<Product>();
+      serve(FAMILY, { 12: () => answer.promise });
+      const withImage = (p: Product) => ({ ...p, imageProductId: 5 });
+      api.fetchCatalog.mockResolvedValue(catalogOf(...FAMILY.map(withImage), MATE));
+      page();
+      const select = await screen.findByRole('combobox', { name: 'Size' });
+      select.focus();
+      fireEvent.change(select, { target: { value: 'm' } });
+      await screen.findByRole('heading', { level: 1, name: 'Trail Oats M Single' });
+      expect(screen.queryByText('Certificate of analysis')).toBeNull();
+      await act(async () => { answer.resolve({ ...withImage(M1), coas: [COA] }); });
+      expect(await screen.findByText('Certificate of analysis')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Size' })).toBe(select);
+      expect(document.activeElement).toBe(select);
+    } finally { window.matchMedia = real; }
+  });
+});
+
 describe('the product sheet picker', () => {
   function sheet(path = '/', onSelect = vi.fn(), id: number | null = 10) {
     return { onSelect, ...wrapAt(path, <ProductDetailSheet productId={id} onClose={() => {}} onSelect={onSelect} />) };

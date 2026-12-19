@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { useSettings } from '@/app/settings.ts';
 import { useCurrency } from '@/features/warehouses/use-currency.ts';
@@ -71,12 +71,6 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
   const opened = productId !== null;
   // The sheet draws the picker itself, in the pinned footer, whether or not the owner placed the part.
   const options = useProductOptions(product, onSelect, false);
-  // A new variation starts at its name and price, not wherever the last one was scrolled to.
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const hasPicker = options !== undefined;
-  useEffect(() => {
-    if (hasPicker) bodyRef.current?.parentElement?.scrollTo?.({ top: 0 });
-  }, [productId, hasPicker]);
   const trail = product ? categoryTrail(catalog.data?.categories ?? [], product) : '';
 
   // `?p=` is a shareable URL, so the tab is named after what it opens — and the
@@ -118,7 +112,7 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
         ) : null
       }
     >
-      <div className={classes.body} ref={bodyRef}>
+      <div className={classes.body}>
         <ProductHostContext.Provider value={host}>
           <SheetDocument />
         </ProductHostContext.Provider>
