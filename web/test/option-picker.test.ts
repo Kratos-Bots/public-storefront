@@ -120,3 +120,28 @@ describe('familyMembers', () => {
     expect(familyMembers(p, [p, variation(1)])).toEqual([p]);
   });
 });
+
+describe('familyMembers ordering with a fetched product', () => {
+  // Listed products carry catalogue-wide sortOrder; a product fetched alone carries its rank among siblings.
+  const listed = () => [variation(1, { size: '10 g', sortOrder: 40 }), variation(2, { size: '50 g', sortOrder: 41 }), variation(3, { size: '100 g', sortOrder: 42 })];
+  const fetched = (size: string) => variation(9, { size, sortOrder: 2 });
+
+  it('puts a value only the fetched product has last, without mutating it', () => {
+    const p = fetched('5 g');
+    const members = familyMembers(p, listed());
+    expect(members.map((m) => m.id)).toEqual([1, 2, 3, 9]);
+    expect(p.sortOrder).toBe(2);
+    expect(labels(buildPicker(members, 9)[0])).toEqual(['10 g', '50 g', '100 g', '5 g']);
+  });
+  it('keeps the listed position for a value it shares with a listed member', () => {
+    const l = [variation(1, { size: '50 g', pack: 'Kit', sortOrder: 40 }), variation(2, { size: '10 g', pack: 'Kit', sortOrder: 41 })];
+    const members = familyMembers(variation(9, { size: '10 g', pack: 'Single', sortOrder: 2 }), l);
+    expect(labels(buildPicker(members, 9)[0])).toEqual(['50 g', '10 g']);
+  });
+  it('gives the same order whichever listed member is current', () => {
+    const l = listed(); const p = fetched('5 g');
+    const orders = [1, 2, 3].map((id) => labels(buildPicker(familyMembers(l.find((m) => m.id === id)!, l), id)[0]));
+    expect(orders[1]).toEqual(orders[0]); expect(orders[2]).toEqual(orders[0]);
+    expect(labels(buildPicker(familyMembers(p, l), 9)[0]).slice(0, 3)).toEqual(orders[0]);
+  });
+});

@@ -111,3 +111,25 @@ describe('canBuy', () => {
     expect(canBuy(baseProduct({ isActive: false }))).toBe(false);
   });
 });
+
+describe('a folded card is neutral about opener-only facts', () => {
+  const coa = { id: 1, lab: null, sampleName: null, mgAmount: null, purity: null, batch: null, testDate: null, reportUrl: null, fileKey: null };
+  const diff = () => groupVariations([
+    variation(1, { maxOrderQuantity: 4, coas: [coa], upsellProductIds: [7], preorderEta: 5, provenance: 'Milled', excludedFromFreeShipping: true }),
+    variation(2, { maxOrderQuantity: 9, coas: [], upsellProductIds: [8], preorderEta: 6, provenance: 'Other', excludedFromFreeShipping: false }),
+  ])[0];
+  it('empties limits, certificates and upsells', () => {
+    const g = diff();
+    expect([g.maxOrderQuantity, g.coas, g.upsellProductIds]).toEqual([null, [], []]);
+  });
+  it('keeps ETA, provenance and the shipping exclusion only when every member agrees', () => {
+    const g = diff();
+    expect([g.preorderEta, g.provenance, g.excludedFromFreeShipping]).toEqual([null, null, false]);
+    const same = groupVariations([variation(1, { preorderEta: 5, provenance: 'Milled', excludedFromFreeShipping: true }), variation(2, { preorderEta: 5, provenance: 'Milled', excludedFromFreeShipping: true })])[0];
+    expect([same.preorderEta, same.provenance, same.excludedFromFreeShipping]).toEqual([5, 'Milled', true]);
+  });
+  it('falls back to a later member image when the opener has none', () => {
+    const g = groupVariations([variation(1, { imageProductId: null }), variation(2, { imageProductId: 2 })])[0];
+    expect([g.id, g.imageProductId]).toEqual([1, 2]);
+  });
+});

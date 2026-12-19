@@ -1,4 +1,3 @@
-import { bySortOrder } from '@/features/catalog/filter.ts';
 import { canBuy } from '@/features/catalog/variations.ts';
 import type { Product, ProductOption } from '@/types/catalog.ts';
 
@@ -9,11 +8,15 @@ export interface PickerAxis { key: string; name: string | null; display: 'dropdo
 const norm = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase();
 const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
-/** The listed products sharing the product's parent, plus the product itself if the list lacks it. */
+/**
+ * The listed products sharing the product's parent, plus the product itself if the list lacks it.
+ * A product fetched alone carries its rank among siblings, not the catalogue-wide sortOrder the list
+ * uses, so it goes last as a copy that sorts after every listed member.
+ */
 export function familyMembers(product: Product, listed: Product[]): Product[] {
   if (product.parentId == null) return [product];
   const members = listed.filter((p) => p.parentId === product.parentId);
-  return members.some((p) => p.id === product.id) ? members : [...members, product].sort(bySortOrder);
+  return members.some((p) => p.id === product.id) ? members : [...members, { ...product, sortOrder: Number.MAX_SAFE_INTEGER }];
 }
 
 const optionOf = (p: Product, typeId: number): ProductOption | undefined => p.options?.find((o) => o.typeId === typeId);

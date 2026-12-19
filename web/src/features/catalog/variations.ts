@@ -27,6 +27,7 @@ function fold(parentId: number, members: Product[]): ListedProduct {
   const shared = <T,>(pick: (p: Product) => T): T | null =>
     members.every((m) => pick(m) === pick(members[0])) ? pick(members[0]) : null;
   const onEvery = (opener.promotions ?? []).filter((t) => members.every((m) => m.promotions?.some((o) => o.id === t.id)));
+  // A folded card is for display and opening, never for adding to the cart: opener-only facts are neutralised.
   return {
     ...opener,
     name, displayName: name, shortDisplayName: null, sku: '',
@@ -35,7 +36,9 @@ function fold(parentId: number, members: Product[]): ListedProduct {
     isPreorder: every((m) => m.isPreorder), lowStockAlert: every((m) => m.lowStockAlert),
     promotions: onEvery,
     shortDescription: shared((m) => m.shortDescription), description: shared((m) => m.description),
-    pricingTiers: [], minOrderQuantity: null,
+    pricingTiers: [], minOrderQuantity: null, maxOrderQuantity: null, coas: [], upsellProductIds: [],
+    preorderEta: shared((m) => m.preorderEta), provenance: shared((m) => m.provenance),
+    excludedFromFreeShipping: members.every((m) => m.excludedFromFreeShipping),
     imageProductId: opener.imageProductId ?? members.find((m) => m.imageProductId != null)?.imageProductId ?? null,
     variationGroup: { parentId, name, members, showFrom: new Set(prices).size > 1 },
   };
