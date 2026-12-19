@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
-import { installMocks, ORIGIN, type InstallMocksOptions, type MockHandle } from './mocks.ts';
+import { installMocks, ORIGIN, variationCatalog, type InstallMocksOptions, type MockHandle } from './mocks.ts';
 import {
   arrangedCart, arrangedEverythingSet, arrangedFlowsSet, arrangedShell, checkoutWithoutFlowSet, defaultShellSet, editorStyleSet,
   arrangedCheckoutSet, columnsCouponCheckoutSet, defaultCheckoutSet, illegalCheckoutSet, noCouponCheckoutSet, styledFlowSet,
@@ -1648,5 +1648,44 @@ test.describe('page builder editor · checkout parts', () => {
     expect(mutations).toEqual([]);
     expect(mocks.requests().filter((r) => !r.startsWith('GET '))).toEqual([]);
     expect(mocks.requests().filter((r) => /checkout|storefront\/(orders|profile|cart)/.test(r))).toEqual([]);
+  });
+});
+
+test.describe('page builder editor · option picker choices', () => {
+  const open = async (page: Page, layout: 'storefront' | 'menu') => {
+    const framed = await openFramed(page, 1440, { catalog: variationCatalog(), variationPicker: true, layout });
+    await loadAndWait(page, framed.frame, load({ layout }));
+    await framed.frame.getByLabel('Page', { exact: true }).selectOption('product');
+    await framed.frame.getByLabel('Preview with').selectOption({ label: 'Ridge Tea Small Single' });
+    return framed;
+  };
+
+  const exact = async (frame: FrameLocator) => {
+    await frame.getByRole('group', { name: 'Preview width' }).getByRole('button', { name: 'Phone' }).click();
+    return frame.locator('[data-sf-builder-exact="360"]');
+  };
+
+  test('on the product page a choice in the exact preview switches "Preview with" instead of being refused', async ({ page }) => {
+    const { frame } = await open(page, 'storefront');
+    const preview = await exact(frame);
+    await expect(preview.getByRole('heading', { name: 'Ridge Tea Small Single', level: 1 })).toBeVisible();
+    await preview.getByRole('radio', { name: /Case of 12/ }).click();
+    await expect(frame.getByText('Links don’t navigate while you edit')).toHaveCount(0);
+    await expect(preview.getByRole('heading', { name: 'Ridge Tea Small Case of 12', level: 1 })).toBeVisible();
+    await frame.getByRole('button', { name: 'Back to editing' }).click();
+    await expect(frame.getByLabel('Preview with')).toHaveValue('202');
+  });
+
+  test('the exact preview of the sheet keeps a choice and carries it back to "Preview with"', async ({ page }) => {
+    const { frame } = await open(page, 'menu');
+    await exact(frame);
+    const sheet = frame.locator('[data-sf-part="sheet"]');
+    await expect(sheet.locator('[data-sf-part="sheet-title"]')).toHaveText('Ridge Tea Small Single');
+    await sheet.getByRole('radio', { name: /Case of 12/ }).click();
+    await expect(sheet.locator('[data-sf-part="sheet-title"]')).toHaveText('Ridge Tea Small Case of 12');
+    await page.waitForTimeout(500);
+    await expect(sheet.locator('[data-sf-part="sheet-title"]')).toHaveText('Ridge Tea Small Case of 12');
+    await frame.getByRole('button', { name: 'Back to editing' }).click();
+    await expect(frame.getByLabel('Preview with')).toHaveValue('202');
   });
 });

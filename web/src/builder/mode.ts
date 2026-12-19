@@ -8,6 +8,8 @@ export interface BuilderMode {
   previewStates?: Readonly<Record<string, string>> | null;
   /** Container name to a fixture object, built by the editor. */
   previewFixtures?: Readonly<Record<string, unknown>> | null;
+  /** Editor only: the product a choice in the option picker switches "Preview with" to (a shopper navigates instead). */
+  pickProduct?: (id: number) => void;
 }
 
 /** State ids per container; the first of each is the editor's default. */

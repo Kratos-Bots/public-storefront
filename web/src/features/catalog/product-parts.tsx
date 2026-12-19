@@ -2,6 +2,7 @@ import { useMemo, type ComponentType } from 'react';
 import { Link } from 'react-router';
 import { categoryPath } from '@/features/catalog/CategoryNav.tsx';
 import { ancestorChain } from '@/features/catalog/category-tree.ts';
+import { useBuilderMode } from '@/builder/mode.ts';
 import { ProductFamily, type ProductData, type ProductSlots } from '@/builder/families.ts';
 import { containsType, type PartViewProps } from '@/builder/parts.ts';
 import { displayableCoas } from '@/features/catalog/coa-format.ts';
@@ -39,6 +40,8 @@ export function useAutoOptions(slots: ProductSlots): boolean {
  */
 export function useProductOptions(product: Product | undefined, onChoose: (p: Product) => void, auto: boolean): ProductData['options'] {
   const on = useVariationPicker();
+  // In the editor a choice switches "Preview with": navigating would be refused, or put straight back.
+  const { pickProduct } = useBuilderMode();
   const listed = useCatalog({ enabled: on }).data?.products;
   return useMemo(() => {
     if (!on || !product || !listed) return undefined;
@@ -49,10 +52,12 @@ export function useProductOptions(product: Product | undefined, onChoose: (p: Pr
       axes, auto,
       choose: (id: number) => {
         const next = members.find((m) => m.id === id);
-        if (next && next.id !== product.id) onChoose(next);
+        if (!next || next.id === product.id) return;
+        if (pickProduct) pickProduct(next.id);
+        else onChoose(next);
       },
     };
-  }, [on, product, listed, onChoose, auto]);
+  }, [on, product, listed, onChoose, auto, pickProduct]);
 }
 
 /**
