@@ -207,9 +207,11 @@
 /* A short viewport (a phone on its side) cannot spare a stacked footer: 150px of a 340px sheet leaves the
    page behind it a letterbox. The picker and the button sit side by side instead, so the footer is one row
    tall. The picker takes the room the button leaves; the button keeps its whole label (it is as wide as its
-   text, at most half the footer) and its full height. The box is at most 45% of the sheet less the footer's
-   own padding, never under one row; with more controls than that it scrolls, and the edge that has more fades. */
-@media (max-height: 30rem) and (max-width: 61.99em) {
+   text, however long: a pre-order of 12 at four figures is about 290px) and its full height. The box is at most
+   45% of the sheet less the footer's own padding, never under one row; with more controls than that it scrolls,
+   and the edge that has more fades. Below 34rem (a short but narrow window, such as a phone held upright with its
+   keyboard up) the row would leave the picker a sliver, so that stays stacked: the sheet is tall enough there. */
+@media (max-height: 30rem) and (min-width: 34rem) and (max-width: 61.99em) {
   .footerStack {
     flex-direction: row;
     align-items: flex-end;
@@ -223,7 +225,6 @@
 
   .addCell {
     flex: none;
-    max-width: 50%;
   }
 }
 

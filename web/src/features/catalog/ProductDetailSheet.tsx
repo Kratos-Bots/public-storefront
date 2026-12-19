@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { useSettings } from '@/app/settings.ts';
 import { useCurrency } from '@/features/warehouses/use-currency.ts';
@@ -81,7 +81,8 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
   const picker = useVariationPicker();
   const bodyRef = useRef<HTMLDivElement>(null);
   const before = useRef<Product | null>(null);
-  useEffect(() => {
+  // Before paint, so the old offset is never seen for a frame.
+  useLayoutEffect(() => {
     if (!opened) { before.current = null; return; }
     if (!product) return;
     const last = before.current;
@@ -199,9 +200,11 @@ export function ProductSheetBody({ slots }: { slots: ProductSlots }) {
   const catalog = useCatalog();
   const notCarried = useNotCarried(query.error);
   const product = query.data;
+  // Drawn in the footer, not here: the body only needs to know whether there is a picker (the editor's note says so).
+  const options = useProductOptions(product, host.onSelect, false);
   const data = useMemo(
-    () => (product ? productData(product, catalog.data?.categories ?? [], host.onSelect) : null),
-    [product, catalog.data, host.onSelect],
+    () => (product ? productData(product, catalog.data?.categories ?? [], host.onSelect, options) : null),
+    [product, catalog.data, host.onSelect, options],
   );
   const value = useMemo(() => (data ? { data, views: SHEET_VIEWS } : null), [data]);
   const autoCoa = useAutoCoa(product, slots);

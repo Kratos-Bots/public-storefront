@@ -976,7 +976,7 @@ then draws no picker.
 On the sheet the container draws it once in the pinned footer above Add to cart (compact, at most 45% of the sheet), whether
 or not the part is placed, and a placed part draws nothing there (on the editor's canvas it shows a one-line note saying the
 picker is pinned above the button, and the editor's sheet stage draws the picker in its inert footer copy). In a short
-viewport (`max-height: 30rem`, below 62em: a phone on its side) the picker and the button sit side by side in the footer,
+viewport (`max-height: 30rem`, from 34rem to 62em wide: a phone on its side; narrower stays stacked) the picker and the button sit side by side in the footer,
 and the picker box never gets less than one full row of controls; with more controls than fit it scrolls and the cut edge
 fades. When the sheet moves to a product outside the previous one's family (an upsell) with the picker on, the body goes
 back to the top; a choice inside the family keeps the scroll. The family comes from the full catalogue list

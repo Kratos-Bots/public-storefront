@@ -117,6 +117,38 @@ describe('the ProductOptions part', () => {
   });
 });
 
+describe('the placed part on the real sheet, while editing', () => {
+  const sheetWith = (id: number, editing: boolean) => {
+    state.settings = { ...state.settings, features: { ...state.settings.features, layout: 'menu' } } as StorefrontSettings;
+    const doc = slotDoc({ main: [p('ProductTitle'), p('ProductOptions'), p('ProductPrice')] });
+    const ctx = { layout: 'menu' as LayoutKind, pageSet: { schemaVersion: 1, shell: { root: { props: { ...EMPTY_ROOT } }, content: [] }, pages: { product: doc } } as never };
+    return render(
+      <QueryClientProvider client={client()}><MantineProvider env="test"><MemoryRouter initialEntries={['/']}>
+        <BuilderModeProvider value={{ editing, previewAs: null }}>
+          <PageSetContext.Provider value={ctx}><ProductDetailSheet productId={id} onClose={() => {}} onSelect={() => {}} /></PageSetContext.Provider>
+        </BuilderModeProvider>
+      </MemoryRouter></MantineProvider></QueryClientProvider>,
+    );
+  };
+  const NOTE = 'The option picker sits above the Add to cart button on the sheet.';
+
+  it('says where the picker is for a product with a family', async () => {
+    sheetWith(10, true);
+    await screen.findByRole('combobox', { name: 'Size' });
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+  });
+
+  it('says nothing for a shopper, and nothing for a product without a family', async () => {
+    sheetWith(10, false);
+    await screen.findByRole('combobox', { name: 'Size' });
+    expect(screen.queryByText(NOTE)).toBeNull();
+    cleanup();
+    sheetWith(2, true);
+    await screen.findByRole('heading', { level: 2, name: 'Trail Tin' });
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
 describe('the part in the editor canvas', () => {
   const inCanvas = (options: Parameters<typeof productData>[3]) => render(
     <MantineProvider env="test"><MemoryRouter>
