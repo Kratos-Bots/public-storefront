@@ -145,7 +145,7 @@ function ThemedApp({ settings }: { settings: StorefrontSettings }) {
             <ClosedGate>
               <WarehouseSync />
               {/* flushSync is what react-router/dom would pass; navigations that ask for it (the option picker's choices) commit at once. */}
-              <RouterProvider router={router} flushSync={flushSync} />
+              <RouterProvider router={router} flushSync={(fn) => { flushSync(fn); }} />
             </ClosedGate>
           </BanGate>
         </TextProvider>
