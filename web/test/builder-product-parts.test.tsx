@@ -17,6 +17,9 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   useProduct: (id: number | null) => ({
     data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id), isPending: false, isError: false, refetch: () => {},
   }),
+  useProductView: (id: number | null) => ({
+    data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id), isPending: false, isError: false, refetch: () => {},
+  }),
 }));
 vi.mock('@/templates/hooks.ts', async (orig) => {
   const real = await orig<typeof import('@/templates/hooks.ts')>();

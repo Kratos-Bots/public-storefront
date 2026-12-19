@@ -16,6 +16,7 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   CATALOG_KEY: ['catalog'],
   useCatalog: () => answer(state.catalog),
   useProduct: (id: number | null) => answer(id == null ? undefined : state.catalog?.products.find((p) => p.id === id)),
+  useProductView: (id: number | null) => answer(id == null ? undefined : state.catalog?.products.find((p) => p.id === id)),
 }));
 
 import { cardStates } from '@/builder/editor/card-states.ts';

@@ -1,21 +1,22 @@
-import { useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { useSettings } from '@/app/settings.ts';
 import { useCurrency } from '@/features/warehouses/use-currency.ts';
-import { useCatalog, useProduct } from '@/features/catalog/use-catalog.ts';
+import { useCatalog, useProductView } from '@/features/catalog/use-catalog.ts';
 import { ancestorChain } from '@/features/catalog/category-tree.ts';
 import { Sheet } from '@/components/Sheet.tsx';
 import { ProductImage } from '@/features/catalog/ProductImage.tsx';
 import { StockChip } from '@/features/catalog/StockChip.tsx';
 import { PromoBadge } from '@/features/catalog/PromoBadge.tsx';
 import { AddToCart } from '@/features/catalog/AddToCart.tsx';
+import { OptionPicker } from '@/features/catalog/OptionPicker.tsx';
 import { BulkPricing } from '@/features/catalog/BulkPricing.tsx';
 import { Provenance } from '@/features/catalog/Provenance.tsx';
 import { Description } from '@/features/catalog/Description.tsx';
 import { Coa } from '@/features/catalog/Coa.tsx';
 import { displayableCoas } from '@/features/catalog/coa-format.ts';
 import { Upsells } from '@/features/catalog/Upsells.tsx';
-import { BreadcrumbsView, groupClassMap, makeGroupView, productData, useAutoCoa } from '@/features/catalog/product-parts.tsx';
+import { BreadcrumbsView, groupClassMap, makeGroupView, productData, useAutoCoa, useProductOptions } from '@/features/catalog/product-parts.tsx';
 import { ContactLinks } from '@/components/ContactLinks.tsx';
 import { CloseIcon } from '@/components/icons.tsx';
 import { ProductFamily, ProductHostContext, type ProductData, type ProductHost, type ProductSlots } from '@/builder/families.ts';
@@ -64,10 +65,18 @@ export interface ProductDetailSheetProps {
 export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDetailSheetProps) {
   const { brand } = useSettings();
   const { t } = useText();
-  const query = useProduct(productId);
+  const query = useProductView(productId);
   const catalog = useCatalog();
   const product = query.data;
   const opened = productId !== null;
+  // The sheet draws the picker itself, in the pinned footer, whether or not the owner placed the part.
+  const options = useProductOptions(product, onSelect, false);
+  // A new variation starts at its name and price, not wherever the last one was scrolled to.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const hasPicker = options !== undefined;
+  useEffect(() => {
+    if (hasPicker) bodyRef.current?.parentElement?.scrollTo?.({ top: 0 });
+  }, [productId, hasPicker]);
   const trail = product ? categoryTrail(catalog.data?.categories ?? [], product) : '';
 
   // `?p=` is a shareable URL, so the tab is named after what it opens — and the
@@ -94,9 +103,22 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
           </button>
         </div>
       }
-      footer={product ? <AddToCart product={product} size="lg" /> : null}
+      footer={
+        product ? (
+          options ? (
+            <div className={classes.footerStack}>
+              <div className={classes.pickerBox}>
+                <OptionPicker axes={options.axes} choose={options.choose} product={product} compact />
+              </div>
+              <AddToCart key={product.id} product={product} size="lg" />
+            </div>
+          ) : (
+            <AddToCart key={product.id} product={product} size="lg" />
+          )
+        ) : null
+      }
     >
-      <div className={classes.body}>
+      <div className={classes.body} ref={bodyRef}>
         <ProductHostContext.Provider value={host}>
           <SheetDocument />
         </ProductHostContext.Provider>
@@ -129,7 +151,7 @@ function SheetDocument() {
 export function ProductSheetBody({ slots }: { slots: ProductSlots }) {
   const host = useContext(ProductHostContext)!;
   const { t } = useText();
-  const query = useProduct(host.productId);
+  const query = useProductView(host.productId);
   const catalog = useCatalog();
   const notCarried = useNotCarried(query.error);
   const product = query.data;
@@ -258,7 +280,7 @@ function SheetCoa({ styleAttrs }: PartViewProps) {
   const { t } = useText();
   return displayableCoas(product.coas).length > 0 ? (
     <Block label={t('product.coa.heading')} attrs={styleAttrs}>
-      <Coa coas={product.coas} />
+      <Coa key={product.id} coas={product.coas} />
     </Block>
   ) : null;
 }
@@ -285,11 +307,14 @@ function SheetUpsells({ styleAttrs }: PartViewProps) {
 /** The add button is pinned to the sheet footer (spec §7.2); a stored one never renders here. */
 const SheetAddToCart = () => null;
 
+/** The picker is pinned to the footer too, whether or not the part is placed; a placed one draws nothing here. */
+const SheetOptions = () => null;
+
 /** The sheet surface's view for each product part (spec §5.1): the v0.7.0 sheet JSX of that piece. */
 export const SHEET_VIEWS: FamilyValue<ProductData>['views'] = {
   ProductBreadcrumbs: BreadcrumbsView, ProductGallery: SheetGallery, ProductTitle: SheetTitle, ProductPrice: SheetPrice,
   ProductStock: SheetStock, ProductAddToCart: SheetAddToCart, ProductDescription: SheetDescription,
-  ProductBulkPricing: SheetBulkPricing, ProductProvenance: SheetProvenance, ProductCoa: SheetCoa, ProductAsk: SheetAsk,
+  ProductBulkPricing: SheetBulkPricing, ProductProvenance: SheetProvenance, ProductCoa: SheetCoa, ProductOptions: SheetOptions, ProductAsk: SheetAsk,
   ProductUpsells: SheetUpsells, ProductGroup: makeGroupView(groupClassMap(FADE)),
 };
 

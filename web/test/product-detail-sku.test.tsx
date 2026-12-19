@@ -26,6 +26,12 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
     isError: false,
     refetch: () => {},
   }),
+  useProductView: (id: number | null) => ({
+    data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id),
+    isPending: false,
+    isError: false,
+    refetch: () => {},
+  }),
 }));
 
 import { ProductDetailPage } from '@/features/catalog/ProductDetailPage.tsx';

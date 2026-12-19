@@ -4,6 +4,7 @@ import type { SlotRender } from '@/builder/define.ts';
 import type { Category, ListedProduct, Product } from '@/types/catalog.ts';
 import type { CategoryNode } from '@/features/catalog/category-tree.ts';
 import type { ProductGroup as CategoryGroup } from '@/features/catalog/group.ts';
+import type { PickerAxis } from '@/features/catalog/option-picker.ts';
 
 // Type-only feature imports: this module is in the shopper's entry bundle.
 
@@ -15,6 +16,11 @@ export interface ProductData {
   fallbackTrail: string[];
   /** Sheet surface: swaps the sheet's product in place (upsell rows). */
   onSelect?: (product: Product) => void;
+  /**
+   * The variation picker, when the shop has it on and the product has a family. `auto`: the owner has not
+   * placed a ProductOptions part, so the Add to cart view draws the picker itself, just above the button.
+   */
+  options?: { axes: PickerAxis[]; choose(productId: number): void; auto: boolean };
 }
 export const ProductFamily = createFamily<ProductData>('product');
 

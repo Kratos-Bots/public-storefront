@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { useMemo, type ComponentType } from 'react';
 import { Link } from 'react-router';
 import { categoryPath } from '@/features/catalog/CategoryNav.tsx';
 import { ancestorChain } from '@/features/catalog/category-tree.ts';
@@ -6,18 +6,53 @@ import { ProductFamily, type ProductData, type ProductSlots } from '@/builder/fa
 import { containsType, type PartViewProps } from '@/builder/parts.ts';
 import { displayableCoas } from '@/features/catalog/coa-format.ts';
 import type { SlotRender } from '@/builder/define.ts';
+import { buildPicker, familyMembers } from '@/features/catalog/option-picker.ts';
+import { useCatalog } from '@/features/catalog/use-catalog.ts';
+import { useVariationPicker } from '@/features/catalog/variations.ts';
 import type { Category, Product } from '@/types/catalog.ts';
 import { useText } from '@/text/runtime.tsx';
 import pageClasses from '@/features/catalog/ProductDetailPage.module.css';
 import sheetClasses from '@/features/catalog/ProductDetailSheet.module.css';
 
 /** The container's data: the product and its category trail (the catalogue may not carry the category yet). */
-export function productData(product: Product, categories: Category[], onSelect?: (p: Product) => void): ProductData {
+export function productData(product: Product, categories: Category[], onSelect?: (p: Product) => void, options?: ProductData['options']): ProductData {
   const trail = ancestorChain(categories, product.categoryId);
   // Before the catalogue arrives (or for a category it doesn't carry) fall back to
   // the flattened path the product itself came with, as plain text.
   const fallbackTrail = trail.length === 0 && product.categoryName ? product.categoryName.split('>').map((s) => s.trim()) : [];
-  return onSelect ? { product, trail, fallbackTrail, onSelect } : { product, trail, fallbackTrail };
+  const data: ProductData = onSelect ? { product, trail, fallbackTrail, onSelect } : { product, trail, fallbackTrail };
+  return options ? { ...data, options } : data;
+}
+
+/**
+ * Should the Add to cart view draw the picker itself? Only when the owner's document has no ProductOptions
+ * part anywhere in its slots: a placed part is the only one that draws.
+ */
+export function useAutoOptions(slots: ProductSlots): boolean {
+  return !Object.values(slots).some((slot) => containsType(slot.items, 'ProductOptions'));
+}
+
+/**
+ * The picker's axes for the product on show: the family comes from the full catalogue list (never a
+ * filtered or grouped one). Undefined with the picker off, or when there is nothing to choose between.
+ * `onChoose` receives the member a value leads to.
+ */
+export function useProductOptions(product: Product | undefined, onChoose: (p: Product) => void, auto: boolean): ProductData['options'] {
+  const on = useVariationPicker();
+  const listed = useCatalog({ enabled: on }).data?.products;
+  return useMemo(() => {
+    if (!on || !product || !listed) return undefined;
+    const members = familyMembers(product, listed);
+    const axes = buildPicker(members, product.id);
+    if (axes.length === 0) return undefined;
+    return {
+      axes, auto,
+      choose: (id: number) => {
+        const next = members.find((m) => m.id === id);
+        if (next && next.id !== product.id) onChoose(next);
+      },
+    };
+  }, [on, product, listed, onChoose, auto]);
 }
 
 /**

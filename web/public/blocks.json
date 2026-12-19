@@ -3524,6 +3524,7 @@
           "ProductBulkPricing",
           "ProductProvenance",
           "ProductCoa",
+          "ProductOptions",
           "ProductAsk",
           "ProductUpsells"
         ],
@@ -3687,6 +3688,37 @@
           "CatalogEmpty"
         ],
         "insertSlot": "content"
+      }
+    },
+    {
+      "name": "ProductOptions",
+      "category": "part",
+      "layouts": [
+        "storefront",
+        "menu",
+        "webapp"
+      ],
+      "routeBound": false,
+      "style": {
+        "target": "root",
+        "keys": [
+          "bg",
+          "padTop",
+          "padBottom",
+          "padX",
+          "marginTop",
+          "marginBottom",
+          "border",
+          "borderColor",
+          "borderStyle",
+          "radius",
+          "shadow",
+          "maxWidth",
+          "hide"
+        ]
+      },
+      "part": {
+        "family": "product"
       }
     },
     {

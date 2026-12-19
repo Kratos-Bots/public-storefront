@@ -954,6 +954,7 @@ sheet's `ProductGallery` still renders nothing without a photo. On the sheet the
 | `ProductBulkPricing` | `<section aria-labelledby="bulk-heading">` | `<section class="block">` | all |
 | `ProductProvenance` | `<section aria-labelledby="provenance-heading">` | `<section class="block">` | all |
 | `ProductCoa` ("Lab report") | `<section aria-labelledby="coa-heading">` | `<section class="block">` | all |
+| `ProductOptions` ("Option picker") | `OptionPicker` (`<div data-sf-picker>`): a native select per dropdown option, native radios per buttons option | nothing (the sheet's pinned footer draws it) | all |
 | `ProductAsk` | `<section class="ask">` + contact links | `<section class="block">` | all |
 | `ProductUpsells` | `Upsells` (cards) | `Upsells onSelect` (rows, swap in place) | all |
 | `ProductGroup` | `kind` `priceRow` ("Side by side"), `identity` ("Text beside thumbnail"), `identityText` ("Text column"); one slot `items` | same classes | all |
@@ -965,6 +966,16 @@ contact links or curated upsells). Defaults — *storefront*: `top` [Breadcrumbs
 · `main` [Title, Group(priceRow)[Price, Stock], AddToCart, Description, BulkPricing, Provenance, Ask]
 · `below` [Upsells]. *menu, webapp*: `top` [] · `media` [] · `main` [Group(identity)[Group(identityText)
 [Title, Price, Stock], Gallery], Description, BulkPricing, Provenance, Ask] · `below` [Upsells].
+
+`ProductOptions` (the variation picker, drawn only when `features.variationPicker` is on and the product has a family of
+two or more listed variations) is not in those defaults either. On the page it is drawn by the Add to cart view itself,
+directly above the button (full line, wherever the button sits), unless the owner has placed the part anywhere in the
+slots, in which case only that one draws; a page design with neither a placed part nor an Add to cart part shows no picker.
+On the sheet the container draws it once in the pinned footer above Add to cart (compact, at most 45% of the sheet), whether
+or not the part is placed, and a placed part draws nothing there. The family comes from the full catalogue list
+(`familyMembers`); choosing a value replaces the history entry (`/p/<id>` with the query string kept, no scroll reset; the
+sheet calls `onSelect`, which replaces `?p=`). `useProductView` shows the catalogue's entry for the id only until the
+product request answers.
 
 `ProductCoa` is deliberately **not** in those defaults. It draws the product's latest lab report (certificate
 of analysis, `Product.coas`) as one compact `data-sf-part="card"` (purity and amount as centred headline figures, batch and test date as small label-value pairs

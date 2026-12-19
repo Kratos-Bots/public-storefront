@@ -16,6 +16,7 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   CATALOG_KEY: ['catalog'],
   useCatalog: () => answer(state.catalog),
   useProduct: (id: number | null) => answer(id == null ? undefined : state.catalog?.products.find((p) => p.id === id)),
+  useProductView: (id: number | null) => answer(id == null ? undefined : state.catalog?.products.find((p) => p.id === id)),
 }));
 // The chrome-less frame, reduced to what it must see from the exact preview (spec §6.2).
 vi.mock('@/layouts/Chromeless.tsx', async () => {

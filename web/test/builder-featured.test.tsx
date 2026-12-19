@@ -13,6 +13,7 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   CATALOG_KEY: ['catalog'],
   useCatalog: () => ({ data: state.catalog, isPending: false, isError: false, refetch: () => {} }),
   useProduct: () => ({ data: undefined, isPending: false, isError: false, refetch: () => {} }),
+  useProductView: () => ({ data: undefined, isPending: false, isError: false, refetch: () => {} }),
 }));
 
 import { RenderDoc } from '@/builder/render.tsx';

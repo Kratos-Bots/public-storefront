@@ -1,0 +1,109 @@
+/* The variation picker. It borrows checkout's field voice (the hairline label, the native select and its
+   caret) and its segmented control, so it reads as the template's own control in every template and theme.
+   Every control clears the 44 px the neighbouring inputs do, and the chosen button is told apart by its
+   fill and a rule, never by colour alone. */
+.root {
+  /* Alone on a line even when its parent is a row or a grid. */
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+.axes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+/* The sheet's footer: axes side by side where two fit, wrapping onto the next line where they do not. */
+.compact .axes {
+  flex-flow: row wrap;
+  gap: 0.6rem 0.75rem;
+}
+
+.compact .axes > * {
+  flex: 1 1 9.5rem;
+}
+
+.axis {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  cursor: pointer;
+}
+
+/* The radio is the control; the span after it is what is drawn, so the states hang off sibling selectors. */
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.choiceLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: var(--sf-card-radius);
+  background: transparent;
+  color: var(--sf-muted);
+  font-family: var(--sf-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .choice input:not(:disabled):not(:checked) + .choiceLabel:hover {
+    border-color: var(--sf-primary);
+    color: var(--sf-text);
+  }
+}
+
+.choice input:checked + .choiceLabel {
+  background: var(--sf-surface-2, var(--sf-surface));
+  border-color: var(--sf-primary);
+  color: var(--sf-text);
+  box-shadow: inset 0 -2px 0 var(--sf-primary);
+}
+
+.choice input:focus-visible + .choiceLabel {
+  outline: 2px solid var(--sf-primary);
+  outline-offset: 2px;
+}
+
+/* A combination no variation has: dashed and faded, and the radio refuses the tap. */
+.choice input:disabled + .choiceLabel {
+  border-style: dashed;
+  color: var(--sf-faint);
+  opacity: 0.6;
+}
+
+.choice[data-disabled] {
+  cursor: not-allowed;
+}
