@@ -146,7 +146,8 @@ export function ProductList({ slots }: { slots?: ListSlots } = {}) {
   const showProduct = (product: Product, replace = false) => {
     const next = new URLSearchParams(params);
     next.set('p', String(product.id));
-    setParams(next, { replace, preventScrollReset: true });
+    // A replace with the picker on is a choice among variations: committed at once (see ProductDetailPage).
+    setParams(next, { replace, preventScrollReset: true, flushSync: replace && grouped });
   };
   const closeProduct = () => {
     const next = new URLSearchParams(params);

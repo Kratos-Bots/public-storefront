@@ -3,7 +3,8 @@ import { Button, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { queryClient } from '@/lib/query-client.ts';
-import { RouterProvider } from 'react-router';
+// From react-router/dom so a navigation can ask for flushSync (the option picker's choices do).
+import { RouterProvider } from 'react-router/dom';
 import { SETTINGS_KEY, useSettings, useSettingsQuery } from '@/app/settings.ts';
 import { closedGate, isClosedExemptPath } from '@/app/closed-gate.ts';
 import { BanGate } from '@/app/BanGate.tsx';

@@ -100,6 +100,34 @@ for (const setup of [STOREFRONT, MENU]) {
       await expect(page.getByRole('radio')).toHaveCount(0);
     });
 
+    test('a second choice made the moment the first lands is not computed from the old product', async ({ page }) => {
+      await open(page, setup, addressOf(setup, 201));
+      const scope = scopeOf(page, setup);
+      await expect(scope.getByLabel('Size')).toBeVisible();
+      // The address is replaced synchronously inside the router's own update; the second choice is queued as a
+      // microtask there, i.e. after that update returned and before any later task (such as a transition's render).
+      await page.evaluate(() => {
+        const select = document.querySelector('[data-sf-picker] select') as HTMLSelectElement;
+        const large = Array.from(select.options).find((o) => o.text === 'Large')!;
+        const replace = history.replaceState.bind(history);
+        history.replaceState = (...args: Parameters<History['replaceState']>) => {
+          replace(...args);
+          history.replaceState = replace;
+          queueMicrotask(() => {
+            const radio = Array.from(document.querySelectorAll<HTMLInputElement>('[data-sf-picker] input[type=radio]'))
+              .find((r) => r.parentElement?.textContent?.startsWith('Case of 12'));
+            radio?.click();
+          });
+        };
+        select.value = large.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await expect(page).toHaveURL(urlOf(setup, 204));
+      await expect(titled(page, setup, 'Ridge Tea Large Case of 12')).toBeVisible();
+      await expect(scope.getByLabel('Size')).toHaveValue(/large/);
+      await expect(scope.getByRole('radio', { name: /^Case of 12/ })).toBeChecked();
+    });
+
     test('an old link to a variation opens it selected, and a reload keeps the choice', async ({ page }) => {
       await open(page, setup, addressOf(setup, 213));
       const scope = scopeOf(page, setup);

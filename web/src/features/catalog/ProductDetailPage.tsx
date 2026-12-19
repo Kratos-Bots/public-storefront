@@ -204,8 +204,10 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
   const navigate = useNavigate();
   const { search } = useLocation();
   // A choice replaces the entry (Back leaves the product, not each choice), keeps the query string, and does not scroll.
+  // flushSync: the address, picker, title, price and button change in one commit, so a quick second choice is
+  // never computed from the product just left (a transition would leave that window open).
   const choose = useCallback(
-    (next: { id: number }) => void navigate(`/p/${next.id}${search}`, { replace: true, preventScrollReset: true }),
+    (next: { id: number }) => void navigate(`/p/${next.id}${search}`, { replace: true, preventScrollReset: true, flushSync: true }),
     [navigate, search],
   );
   const options = useProductOptions(product, choose, useAutoOptions(s));
