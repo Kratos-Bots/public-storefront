@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useSettings } from '@/app/settings.ts';
 import { useCurrency } from '@/features/warehouses/use-currency.ts';
 import { useCatalog, useProductView } from '@/features/catalog/use-catalog.ts';
+import { useVariationPicker } from '@/features/catalog/variations.ts';
 import { ProductImage } from '@/features/catalog/ProductImage.tsx';
 import { StockChip } from '@/features/catalog/StockChip.tsx';
 import { PromoBadge } from '@/features/catalog/PromoBadge.tsx';
@@ -208,6 +209,7 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
     [navigate, search],
   );
   const options = useProductOptions(product, choose, useAutoOptions(s));
+  const picker = useVariationPicker();
   const data = useMemo(() => (product ? productData(product, catalog.data?.categories ?? [], undefined, options) : null), [product, catalog.data, options]);
   const value = useMemo(() => (data ? { data, views: PAGE_VIEWS } : null), [data]);
   const autoCoa = useAutoCoa(product, s);
@@ -251,12 +253,12 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
           ) : null}
           {coaUnderImage ? (
             s.main({ className: classes.detail })
-          ) : autoCoa || (options !== undefined && !twoColumnsWithMedia) ? (
+          ) : autoCoa || (picker && !twoColumnsWithMedia) ? (
             // The owner's parts keep the exact element `s.main({ className })` draws (in the editor that is the
             // DropZone itself, so they stay its direct children), and the report follows in an outer column with
-            // the same gap. Only a product that has a report gets this wrapper, and a product with the option picker
-            // always does: the report can arrive with the request's answer after a choice, and a wrapper that
-            // appears then would remount the parts (the picker loses focus).
+            // the same gap. Only a product that has a report gets this wrapper, and with the option picker on every
+            // product does: the report (or, on a shared link, the catalogue and so the picker) can arrive after the
+            // parts are on screen, and a wrapper that appears then would remount them (the picker loses focus).
             <div className={classes.detail}>
               {s.main({ className: classes.detail })}
               {autoCoa ? <PageCoa props={{}} /> : null}

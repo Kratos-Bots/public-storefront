@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
 import { ancestorChain } from '@/features/catalog/category-tree.ts';
-import { AddToCart } from '@/features/catalog/AddToCart.tsx';
-import { ProductSheetBody } from '@/features/catalog/ProductDetailSheet.tsx';
+import { useProductOptions } from '@/features/catalog/product-parts.tsx';
+import { ProductSheetBody, SheetActions } from '@/features/catalog/ProductDetailSheet.tsx';
 import { CloseIcon } from '@/components/icons.tsx';
 import { ProductHostContext, type ProductHost } from '@/builder/families.ts';
 import { usePreviewProduct } from '@/builder/editor/preview-product.ts';
@@ -31,6 +31,7 @@ export function SheetStage({ children }: { children: ReactNode }) {
   const product = usePreviewProduct();
   const { data: catalog } = useCatalog();
   const { t } = useText();
+  const options = useProductOptions(product, noop, false);
   const host = useMemo<ProductHost>(() => ({ productId: product.id, onSelect: noop, surface: 'sheet', SheetBody: ProductSheetBody }), [product.id]);
   const trail = categoryTrail(catalog?.categories ?? [], product);
   return (
@@ -49,7 +50,7 @@ export function SheetStage({ children }: { children: ReactNode }) {
           <ProductHostContext.Provider value={host}>{children}</ProductHostContext.Provider>
         </div>
         <div className={`${sheetChrome.footer} ${styles.foot}`} inert aria-hidden="true">
-          <AddToCart product={product} size="lg" />
+          <SheetActions product={product} options={options} />
         </div>
       </div>
       <p className={styles.caption}>The sheet’s header and add button are fixed. Arrange the parts between them.</p>

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { useState } from 'react';
 import type { Product } from '@/types/catalog.ts';
 import type { StorefrontSettings } from '@/types/settings.ts';
 import { baseProduct, catalogOf, MATE, SETTINGS, variation } from './helpers/product-fixtures.ts';
@@ -25,6 +26,7 @@ vi.mock('react-router', async (orig) => {
 import { OptionPicker } from '@/features/catalog/OptionPicker.tsx';
 import { ProductDetailPage } from '@/features/catalog/ProductDetailPage.tsx';
 import { ProductDetailSheet } from '@/features/catalog/ProductDetailSheet.tsx';
+import { ProductList } from '@/features/catalog/ProductList.tsx';
 import { buildPicker } from '@/features/catalog/option-picker.ts';
 
 const settings = (variationPicker: boolean | undefined, features: Record<string, unknown> = {}): StorefrontSettings =>
@@ -320,6 +322,9 @@ describe('a late lab report', () => {
   });
 });
 
+/** The Sheet's pinned footer around an element: the one that is not the picker's own stack. */
+const pinnedFooter = (el: Element) => el.closest<HTMLElement>('[class*="footer"]:not([class*="footerStack"])')!;
+
 describe('the product sheet picker', () => {
   function sheet(path = '/', onSelect = vi.fn(), id: number | null = 10) {
     return { onSelect, ...wrapAt(path, <ProductDetailSheet productId={id} onClose={() => {}} onSelect={onSelect} />) };
@@ -339,9 +344,12 @@ describe('the product sheet picker', () => {
     const select = await screen.findByRole('combobox', { name: 'Size' });
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     const dialog = screen.getByRole('dialog');
-    const footer = select.closest('[class*="footer"]')!;
+    const footer = pinnedFooter(select);
+    // The sheet's own pinned footer (Sheet.module.css), not the stack the picker sits in.
+    expect(footer.className).not.toMatch(/footerStack/);
+    expect(footer.querySelector('[class*="footerStack"]')).not.toBeNull();
     expect(dialog.contains(footer)).toBe(true);
-    expect(within(footer as HTMLElement).getByRole('button', { name: /^Add/ })).toBeInTheDocument();
+    expect(within(footer).getByRole('button', { name: /^Add/ })).toBeInTheDocument();
     fireEvent.change(select, { target: { value: 'm' } });
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 12 }));
   });
@@ -352,5 +360,182 @@ describe('the product sheet picker', () => {
     sheet();
     await screen.findByRole('heading', { level: 2, name: 'Trail Oats S Single' });
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});
+
+const OTHER = baseProduct({ id: 3, sku: 'NB-BAR-3', name: 'Oat Bar', displayName: 'Oat Bar', price: 3 });
+const coa = (id: number) => ({ id, lab: 'Example Labs', sampleName: null, mgAmount: 10, purity: 99.1, batch: `B-${id}`, testDate: `${id} March 2026`, reportUrl: `https://example.com/r/${id}`, fileKey: null });
+const withReports = (p: Product): Product => ({ ...p, coas: [coa(1), coa(2)] });
+
+/** The sheet with its product held in state, as the list holds it in `?p=`; the buttons stand for an upsell tap. */
+function SheetHost({ first }: { first: number }) {
+  const [id, setId] = useState(first);
+  return (
+    <>
+      <ProductDetailSheet productId={id} onClose={() => {}} onSelect={(p) => setId(p.id)} />
+      {[2, 3].map((n) => <button key={n} type="button" data-testid={`go-${n}`} onClick={() => setId(n)} />)}
+    </>
+  );
+}
+const mountSheet = (first = 10) => wrap(<SheetHost first={first} />, '/p/10');
+const bodyScroller = () => screen.getByRole('dialog').querySelector<HTMLElement>('[class*="body"]')!;
+
+describe('the sheet body when the sheet moves to another product', () => {
+  const scrolled = new WeakMap<Element, number>();
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+      configurable: true,
+      get(this: Element) { return scrolled.get(this) ?? 0; },
+      set(this: Element, v: number) { scrolled.set(this, v); },
+    });
+  });
+  afterEach(() => { delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollTop; });
+
+  it('goes back to the top for a product outside the family (an upsell), so its title is in view', async () => {
+    serve([...FAMILY, OTHER]);
+    mountSheet();
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats S Single' });
+    const scroller = bodyScroller();
+    expect(scroller.contains(screen.getByRole('heading', { level: 2 }))).toBe(true);
+    scroller.scrollTop = 700;
+    fireEvent.click(screen.getByTestId('go-2'));
+    await screen.findByRole('heading', { level: 2, name: 'Trail Tin' });
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('goes back to the top between two products that have no family', async () => {
+    serve([OTHER]);
+    mountSheet(2);
+    await screen.findByRole('heading', { level: 2, name: 'Trail Tin' });
+    const scroller = bodyScroller();
+    scroller.scrollTop = 700;
+    fireEvent.click(screen.getByTestId('go-3'));
+    await screen.findByRole('heading', { level: 2, name: 'Oat Bar' });
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('keeps where the shopper is for a choice inside the family', async () => {
+    serve(FAMILY);
+    mountSheet();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    const scroller = bodyScroller();
+    scroller.scrollTop = 700;
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats M Single' });
+    expect(scroller.scrollTop).toBe(700);
+  });
+
+  it('does not touch the scroll with the flag off', async () => {
+    state.settings = settings(false);
+    serve([...FAMILY, OTHER]);
+    mountSheet();
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats S Single' });
+    const scroller = bodyScroller();
+    scroller.scrollTop = 700;
+    fireEvent.click(screen.getByTestId('go-2'));
+    await screen.findByRole('heading', { level: 2, name: 'Trail Tin' });
+    expect(scroller.scrollTop).toBe(700);
+  });
+});
+
+describe('a choice in the sheet', () => {
+  it('shows the chosen variation at once while its request is still out: no skeleton, buyable', async () => {
+    serve(FAMILY, { 12: never });
+    mountSheet();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats M Single' });
+    expect(document.querySelector('[data-sf-part="price"]')).toHaveTextContent('£15.00');
+    expect(screen.queryByRole('status', { name: /loading/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Add/ })).toBeEnabled();
+  });
+
+  it('keeps the same select, and the focus on it, when the answer arrives', async () => {
+    const answer = deferred<Product>();
+    serve(FAMILY, { 12: () => answer.promise });
+    mountSheet();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    select.focus();
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats M Single' });
+    await act(async () => { answer.resolve({ ...M1, description: 'Fresh answer text.' }); });
+    expect(await screen.findByText('Fresh answer text.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Size' })).toBe(select);
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('starts the Add to cart button afresh for the new product', async () => {
+    serve(FAMILY);
+    mountSheet();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    const add = screen.getByRole('button', { name: /^Add/ });
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats M Single' });
+    expect(screen.getByRole('button', { name: /^Add/ })).not.toBe(add);
+  });
+
+  it('closes the lab report history of the previous variation', async () => {
+    serve(FAMILY.map(withReports));
+    mountSheet();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    const history = await waitFor(() => { const d = document.querySelector('details'); expect(d).not.toBeNull(); return d!; });
+    history.open = true;
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 2, name: 'Trail Oats M Single' });
+    expect(document.querySelector('details')!.open).toBe(false);
+  });
+});
+
+describe('a choice on the page', () => {
+  it('starts the Add to cart button afresh for the new product', async () => {
+    serve(FAMILY);
+    page();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    const add = screen.getByRole('button', { name: /^Add/ });
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 1, name: 'Trail Oats M Single' });
+    expect(screen.getByRole('button', { name: /^Add/ })).not.toBe(add);
+  });
+
+  it('closes the lab report history of the previous variation', async () => {
+    serve(FAMILY.map(withReports));
+    page();
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    const history = await waitFor(() => { const d = document.querySelector('details'); expect(d).not.toBeNull(); return d!; });
+    history.open = true;
+    fireEvent.change(select, { target: { value: 'm' } });
+    await screen.findByRole('heading', { level: 1, name: 'Trail Oats M Single' });
+    expect(document.querySelector('details')!.open).toBe(false);
+  });
+
+  it('keeps the detail column mounted when the catalogue answers after the product (a shared link)', async () => {
+    const list = deferred<ReturnType<typeof catalogOf>>();
+    api.fetchCatalog.mockReturnValue(list.promise);
+    api.fetchProduct.mockResolvedValue(S1);
+    page();
+    const add = await screen.findByRole('button', { name: /^Add/ });
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await act(async () => { list.resolve(catalogOf(...FAMILY, MATE)); });
+    await screen.findByRole('combobox', { name: 'Size' });
+    expect(screen.getByRole('button', { name: /^Add/ })).toBe(add);
+  });
+});
+
+describe('the sheet in the menu list', () => {
+  function Shell() { return <Outlet context={{ search: '', setSearch: () => {} }} />; }
+
+  it('replaces ?p= on a choice, so Back does not walk through every choice', async () => {
+    state.settings = settings(true, { layout: 'menu' });
+    serve(FAMILY);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}><MantineProvider env="test"><MemoryRouter initialEntries={['/?p=10']}>
+        <Routes><Route element={<Shell />}><Route path="/" element={<><ProductList /><Where /></>} /></Route></Routes>
+      </MemoryRouter></MantineProvider></QueryClientProvider>,
+    );
+    const select = await screen.findByRole('combobox', { name: 'Size' });
+    fireEvent.change(select, { target: { value: 'm' } });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/?p=12'));
+    expect(screen.getByTestId('where')).toHaveAttribute('data-type', 'REPLACE');
   });
 });

@@ -1,8 +1,9 @@
-import { useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { useSettings } from '@/app/settings.ts';
 import { useCurrency } from '@/features/warehouses/use-currency.ts';
 import { useCatalog, useProductView } from '@/features/catalog/use-catalog.ts';
+import { useVariationPicker } from '@/features/catalog/variations.ts';
 import { ancestorChain } from '@/features/catalog/category-tree.ts';
 import { Sheet } from '@/components/Sheet.tsx';
 import { ProductImage } from '@/features/catalog/ProductImage.tsx';
@@ -32,6 +33,7 @@ import { FADE } from '@/lib/motion.ts';
 import type { Category, Product } from '@/types/catalog.ts';
 import { useCoreOptions } from '@/templates/hooks.ts';
 import { useText } from '@/text/runtime.tsx';
+import { useBuilderMode } from '@/builder/mode.ts';
 import { SwitchBackButton, useNotCarried } from '@/features/warehouses/NotCarried.tsx';
 import classes from '@/features/catalog/ProductDetailSheet.module.css';
 
@@ -73,6 +75,21 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
   const options = useProductOptions(product, onSelect, false);
   const trail = product ? categoryTrail(catalog.data?.categories ?? [], product) : '';
 
+  // With the picker on, the catalogue's entry answers at once, so the skeleton no longer shrinks the body and
+  // drops the old scroll position as a side effect. A move to a product outside the family (an upsell) starts at
+  // its top; a choice inside the family keeps the shopper where they are. Picker off: untouched, as before.
+  const picker = useVariationPicker();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const before = useRef<Product | null>(null);
+  useEffect(() => {
+    if (!opened) { before.current = null; return; }
+    if (!product) return;
+    const last = before.current;
+    before.current = product;
+    const sameFamily = last !== null && (last.id === product.id || (last.parentId != null && last.parentId === product.parentId));
+    if (picker && last !== null && !sameFamily && bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [opened, product, picker]);
+
   // `?p=` is a shareable URL, so the tab is named after what it opens — and the
   // shop's own title comes back the moment the sheet closes.
   useEffect(() => {
@@ -88,6 +105,7 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
     <Sheet
       opened={opened}
       onClose={onClose}
+      bodyRef={bodyRef}
       label={product?.displayName ?? t('product.detail.product')}
       header={
         <div className={classes.head}>
@@ -97,20 +115,7 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
           </button>
         </div>
       }
-      footer={
-        product ? (
-          options ? (
-            <div className={classes.footerStack}>
-              <div className={classes.pickerBox}>
-                <OptionPicker axes={options.axes} choose={options.choose} product={product} compact />
-              </div>
-              <AddToCart key={product.id} product={product} size="lg" />
-            </div>
-          ) : (
-            <AddToCart key={product.id} product={product} size="lg" />
-          )
-        ) : null
-      }
+      footer={product ? <SheetActions product={product} options={options} /> : null}
     >
       <div className={classes.body}>
         <ProductHostContext.Provider value={host}>
@@ -119,6 +124,51 @@ export function ProductDetailSheet({ productId, onClose, onSelect }: ProductDeta
       </div>
     </Sheet>
   );
+}
+
+/**
+ * The sheet's pinned footer content: the option picker (when the product has a family) beside or over the Add to
+ * cart button. Also drawn, inert, by the editor's sheet stage, so the canvas shows what a shopper gets.
+ */
+export function SheetActions({ product, options }: { product: Product; options: ProductData['options'] }) {
+  if (!options) return <AddToCart key={product.id} product={product} size="lg" />;
+  return (
+    <div className={classes.footerStack}>
+      <PickerBox>
+        <OptionPicker axes={options.axes} choose={options.choose} product={product} compact />
+      </PickerBox>
+      <div className={classes.addCell}>
+        <AddToCart key={product.id} product={product} size="lg" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The picker's own scrolling box. When there are more controls than fit, the edge that has more fades
+ * (`data-above` / `data-below`, drawn in short viewports), so a cut-off row reads as "scroll for more".
+ */
+function PickerBox({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ above: false, below: false });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const above = el.scrollTop > 1;
+    const below = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    setEdge((e) => (e.above === above && e.below === below ? e : { above, below }));
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    if (el.firstElementChild) observer?.observe(el.firstElementChild);
+    return () => { el.removeEventListener('scroll', measure); observer?.disconnect(); };
+  }, [measure]);
+  return <div ref={ref} className={classes.pickerBox} data-above={edge.above || undefined} data-below={edge.below || undefined}>{children}</div>;
 }
 
 /**
@@ -301,8 +351,16 @@ function SheetUpsells({ styleAttrs }: PartViewProps) {
 /** The add button is pinned to the sheet footer (spec §7.2); a stored one never renders here. */
 const SheetAddToCart = () => null;
 
-/** The picker is pinned to the footer too, whether or not the part is placed; a placed one draws nothing here. */
-const SheetOptions = () => null;
+/**
+ * The picker is pinned to the footer too, whether or not the part is placed, so a placed one draws nothing here.
+ * On the editor's canvas that would read "nothing to show yet" for a product that has a family: say where it is.
+ */
+function SheetOptions() {
+  const { editing } = useBuilderMode();
+  const { options } = ProductFamily.useData();
+  if (!editing || !options) return null;
+  return <p className={classes.editorNote}>The option picker sits above the Add to cart button on the sheet.</p>;
+}
 
 /** The sheet surface's view for each product part (spec §5.1): the v0.7.0 sheet JSX of that piece. */
 export const SHEET_VIEWS: FamilyValue<ProductData>['views'] = {

@@ -17,7 +17,8 @@ import { RenderDoc } from '@/builder/render.tsx';
 import { PageSetContext } from '@/builder/page-set-context.ts';
 import { BLOCKS } from '@/builder/registry.ts';
 import { part } from '@/builder/parts.ts';
-import { ProductDetailSheet } from '@/features/catalog/ProductDetailSheet.tsx';
+import { ProductDetailSheet, SHEET_VIEWS } from '@/features/catalog/ProductDetailSheet.tsx';
+import { BuilderModeProvider } from '@/builder/mode.ts';
 import { useProductView } from '@/features/catalog/use-catalog.ts';
 import { EditorBlock } from '@/builder/editor/EditorBlock.tsx';
 import { ProductFamily } from '@/builder/families.ts';
@@ -109,7 +110,10 @@ describe('the ProductOptions part', () => {
     );
     const select = await screen.findByRole('combobox', { name: 'Size' });
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
-    expect(select.closest('[class*="footer"]')).not.toBeNull();
+    // The sheet's pinned footer (Sheet.module.css), not only the stack the picker sits in.
+    const footer = select.closest<HTMLElement>('[class*="footer"]:not([class*="footerStack"])');
+    expect(footer).not.toBeNull();
+    expect(footer!.querySelector('[class*="footerStack"]')).not.toBeNull();
   });
 });
 
@@ -122,6 +126,32 @@ describe('the part in the editor canvas', () => {
     </MemoryRouter></MantineProvider>,
   );
 
+  it('on the menu and web-app sheet the placed part says where the picker is, not that it has nothing to show', async () => {
+    const { container } = render(
+      <MantineProvider env="test"><MemoryRouter>
+        <BuilderModeProvider value={{ editing: true, previewAs: null }}>
+          <ProductFamily.Provider value={{ data: productData(S1, [], undefined, { axes: buildPicker(FAMILY, 10), choose: () => {}, auto: false }), views: SHEET_VIEWS }}>
+            <EditorBlock def={BLOCKS.ProductOptions!} props={{ ...BLOCKS.ProductOptions!.defaultProps, id: 'po', puck: {}, editMode: true }} docKey="product" layout="menu" />
+          </ProductFamily.Provider>
+        </BuilderModeProvider>
+      </MemoryRouter></MantineProvider>,
+    );
+    await waitFor(() => expect(container).toHaveTextContent('The option picker sits above the Add to cart button on the sheet.'));
+    expect(container.querySelector('[data-sf-builder-empty]')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('on the sheet a shopper (not editing) gets nothing from the placed part', () => {
+    const { container } = render(
+      <MantineProvider env="test"><MemoryRouter>
+        <ProductFamily.Provider value={{ data: productData(S1, [], undefined, { axes: buildPicker(FAMILY, 10), choose: () => {}, auto: false }), views: SHEET_VIEWS }}>
+          <ProductFamily.PartHost name="ProductOptions" props={{}} />
+        </ProductFamily.Provider>
+      </MemoryRouter></MantineProvider>,
+    );
+    expect([...container.children].filter((c) => c.tagName !== 'STYLE')).toHaveLength(0);
+  });
+
   it('a placed part for a product without a family shows the short editor hint, like the other empty parts', async () => {
     const { container } = inCanvas(undefined);
     await waitFor(() => expect(container.querySelector('[data-sf-builder-empty]')).toHaveTextContent('Option picker has nothing to show yet'));
@@ -131,6 +161,27 @@ describe('the part in the editor canvas', () => {
     const { container } = inCanvas({ axes: buildPicker(FAMILY, 10), choose: () => {}, auto: false });
     expect(screen.getByRole('combobox', { name: 'Size' })).toBeInTheDocument();
     expect(container.querySelector('[data-sf-builder-empty]')).toBeNull();
+  });
+});
+
+describe('the Goes with block', () => {
+  const doc: PuckDoc = { root: { props: { ...EMPTY_ROOT } }, content: [{ type: 'Upsells', props: { id: 'u', productId: null } }] };
+  const goesWith = (p: Product): Product => ({ ...p, upsellProductIds: [2] });
+
+  it('keeps showing its rail while a variation\'s own request is out (the catalogue entry stands in)', async () => {
+    api.fetchCatalog.mockResolvedValue(catalogOf(...FAMILY.map(goesWith), MATE));
+    api.fetchProduct.mockImplementation(() => new Promise(() => {}));
+    renderPage(doc);
+    expect(await screen.findByText('Trail Tin')).toBeInTheDocument();
+  });
+
+  it('with the flag off waits for the request, as before', async () => {
+    on(false);
+    api.fetchCatalog.mockResolvedValue(catalogOf(...FAMILY.map(goesWith), MATE));
+    api.fetchProduct.mockImplementation(() => new Promise(() => {}));
+    renderPage(doc);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText('Trail Tin')).toBeNull();
   });
 });
 
@@ -159,10 +210,13 @@ describe('useProductView', () => {
 
   it('never shows another id\'s data under a new id that the catalogue lacks', async () => {
     api.fetchProduct.mockImplementation((id: number) => (id === 10 ? Promise.resolve(S1) : new Promise(() => {})));
-    const { rerender } = render(<QueryClientProvider client={client()}><Probe id={10} /></QueryClientProvider>);
+    // One client throughout, as in the app: the previous id's data is in the cache while the new id is asked for.
+    const shared = client();
+    const { rerender } = render(<QueryClientProvider client={shared}><Probe id={10} /></QueryClientProvider>);
     await screen.findByText('Trail Oats S Single');
     api.fetchCatalog.mockResolvedValue(catalogOf(S1, MATE));
-    rerender(<QueryClientProvider client={client()}><Probe id={99} /></QueryClientProvider>);
+    rerender(<QueryClientProvider client={shared}><Probe id={99} /></QueryClientProvider>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('pending');
     expect(screen.queryByText('Trail Oats S Single')).toBeNull();
   });
 
@@ -170,6 +224,9 @@ describe('useProductView', () => {
     on(false);
     mountProbe(10);
     await screen.findByText('Trail Oats S Single');
+    // Give a stray catalogue request time to start before saying there was none.
+    await new Promise((r) => setTimeout(r, 30));
     expect(api.fetchProduct).toHaveBeenCalledTimes(1);
+    expect(api.fetchCatalog).not.toHaveBeenCalled();
   });
 });
