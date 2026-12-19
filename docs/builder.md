@@ -984,6 +984,28 @@ back to the top; a choice inside the family keeps the scroll. The family comes f
 sheet calls `onSelect`, which replaces `?p=`). `useProductView` shows the catalogue's entry for the id only until the
 product request answers.
 
+**The flag and the cards it changes.** Everything about variation families is behind `settings.features.variationPicker`
+(read as `=== true`; absent or false is exactly today's storefront). The owner switches it on in the admin under
+Storefront settings, Features ("Group variations on one product card"); it is off by default. The family is the listed
+products sharing a non-null `parentId`, and each product's `options` (`typeId`, `name`, `display`, `value`) say what it
+is. With the flag on:
+
+- Lists (`ProductGrid`, `ProductList`, a `FeaturedProducts` rail fed by a category, and the counts in `CategoryNav` and
+  the catalogue hero) group after the category and search filters, so a card describes the members that passed. One member
+  left is its own ordinary card, with quick add. The family card is named after the first member's `displayName` minus its
+  own `name` (else `parentName`), opens the first member that can be bought (else the first), and shows the lowest price,
+  as "From {price}" when the members' prices differ. Its action is a "Choose options" link, never a quick add; it reads as
+  out of stock only when no member can be bought. Picked `FeaturedProducts` and upsells stay the exact variation the owner
+  chose.
+- The picker has one control per option type that has two or more values in the family: a native select for a `dropdown`
+  type, native radios for a `buttons` type. A value that does not exist together with the earlier choices is disabled (an
+  incomplete family); a sold-out one stays selectable and says "{value} — out of stock". If any member lacks an option
+  another has, a member has no options, or two members have the same values, the picker is one select of the members' own
+  names. Option names and values are the shop's own text and are not translated.
+- Choosing keeps the other options where the variation exists, else moves to the first one that does. It goes to
+  `/p/<id>` (or `?p=<id>` in the sheet) as a replace, so Back leaves the product, and the page does not fall back to a
+  skeleton while the product request is slow. An old `/p/<id>` link to any variation opens it with its values selected.
+
 `ProductCoa` is deliberately **not** in those defaults. It draws the product's latest lab report (certificate
 of analysis, `Product.coas`) as one compact `data-sf-part="card"` (purity and amount as centred headline figures, batch and test date as small label-value pairs
 on one centred line beneath them, no divider and no sample name, then one full-width filled button, "View report from <lab>", or just "View report" when
