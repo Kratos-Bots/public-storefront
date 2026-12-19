@@ -8,8 +8,7 @@ import type { FamilyValue, PartViewProps } from '@/builder/parts.ts';
 import { defaultSlotRenders } from '@/builder/render.tsx';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
 import { groupVariations, useVariationPicker } from '@/features/catalog/variations.ts';
-import { buildCategoryTree } from '@/features/catalog/category-tree.ts';
-import { categoryCounts, filterProducts, findCategoryBySlugOrId, listedCount } from '@/features/catalog/filter.ts';
+import { catalogueTree, filterProducts, findCategoryBySlugOrId, listedCount } from '@/features/catalog/filter.ts';
 import { groupProducts } from '@/features/catalog/group.ts';
 import { treeHasEmoji } from '@/features/catalog/CategoryNav.tsx';
 import { CatalogCategoriesView, CatalogEmptyView, CatalogSearchView } from '@/features/catalog/catalogue-parts.tsx';
@@ -128,7 +127,7 @@ export function ProductList({ slots }: { slots?: ListSlots } = {}) {
 
   const products = useMemo(() => catalog.data?.products ?? [], [catalog.data]);
   const categories = useMemo(() => catalog.data?.categories ?? [], [catalog.data]);
-  const tree = useMemo(() => buildCategoryTree(categories, categoryCounts(products, grouped)), [categories, products, grouped]);
+  const tree = useMemo(() => catalogueTree(products, categories, grouped), [categories, products, grouped]);
   const active = categorySlug ? findCategoryBySlugOrId(categories, categorySlug) : undefined;
   const unknownCategory = !!categorySlug && !active;
   // Filter and search first, then fold: the row describes the members that passed.

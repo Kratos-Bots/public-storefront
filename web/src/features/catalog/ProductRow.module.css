@@ -267,3 +267,9 @@
 .choose svg {
   transform: rotate(-90deg);
 }
+
+/* A sold-out family's chevron: the dashed, faint look of an unavailable add, but it works and still opens the product. */
+.choose.chooseOut {
+  color: var(--sf-faint);
+  border-style: dashed;
+}

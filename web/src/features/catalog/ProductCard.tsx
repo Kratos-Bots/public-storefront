@@ -139,16 +139,21 @@ function ChooseOptions({ product, styleAttrs }: { product: ListedProduct; styleA
   const { paused } = useWarehouseOrdering();
   const { t } = useText();
   if (!features.ordering || paused) return null;
+  // Nothing to buy in the family: the link still opens the product, but wears the out-of-stock action's look and words.
+  // `data-disabled` is the skin templates paint for a disabled button; the link itself is not disabled.
+  const soldOut = !product.inStock;
+  const label = t('common.product.outOfStock');
   return (
     <Link
       to={`/p/${product.id}`}
-      className={`${addClasses.button} ${addClasses.sm} ${classes.choose}`}
-      aria-label={t('product.card.chooseFor', { name: product.displayName })}
+      className={`${addClasses.button} ${addClasses.sm} ${classes.choose}${soldOut ? ` ${classes.chooseOut}` : ''}`}
+      aria-label={soldOut ? t('product.add.labelWithName', { label, name: product.displayName }) : t('product.card.chooseFor', { name: product.displayName })}
       data-sf-part="button"
       data-variant="filled"
+      data-disabled={soldOut ? '' : undefined}
       {...styleAttrs}
     >
-      <span className={addClasses.label}>{t('product.card.choose')}</span>
+      <span className={addClasses.label}>{soldOut ? label : t('product.card.choose')}</span>
     </Link>
   );
 }

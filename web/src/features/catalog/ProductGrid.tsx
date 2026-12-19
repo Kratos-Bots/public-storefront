@@ -8,8 +8,7 @@ import { containsType, NO_SILENT, slotShows, type FamilyValue, type PartViewProp
 import { defaultSlotRenders } from '@/builder/render.tsx';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
 import { groupVariations, useVariationPicker } from '@/features/catalog/variations.ts';
-import { buildCategoryTree } from '@/features/catalog/category-tree.ts';
-import { categoryCounts, filterProducts, findCategoryBySlugOrId, listedCount } from '@/features/catalog/filter.ts';
+import { catalogueTree, filterProducts, findCategoryBySlugOrId, listedCount } from '@/features/catalog/filter.ts';
 import { CatalogCategoriesView, CatalogEmptyView, CatalogSearchView } from '@/features/catalog/catalogue-parts.tsx';
 import { FilterDrawer } from '@/features/catalog/FilterDrawer.tsx';
 import { ProductCard } from '@/features/catalog/ProductCard.tsx';
@@ -104,7 +103,7 @@ export function ProductGrid({ slots }: { slots?: GridSlots } = {}) {
   const products = useMemo(() => catalog.data?.products ?? [], [catalog.data]);
   const categories = useMemo(() => catalog.data?.categories ?? [], [catalog.data]);
   const tree = useMemo(
-    () => buildCategoryTree(categories, categoryCounts(products, grouped)),
+    () => catalogueTree(products, categories, grouped),
     [categories, products, grouped],
   );
   const active = categorySlug ? findCategoryBySlugOrId(categories, categorySlug) : undefined;

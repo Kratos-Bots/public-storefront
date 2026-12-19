@@ -205,9 +205,16 @@ function RowChoose({ styleAttrs }: PartViewProps) {
   const { features } = useSettings();
   const { paused } = useWarehouseOrdering();
   const { t } = useText();
+  // Nothing to buy in the family: the button still opens the product, in the out-of-stock action's look and words.
+  const soldOut = !product.inStock;
   return features.ordering && !paused ? (
     <div className={classes.gutter} {...styleAttrs}>
-      <button type="button" className={`${classes.quickAdd} ${classes.choose}`} onClick={() => onSelect?.(product)} aria-label={t('product.card.chooseFor', { name: product.displayName })}>
+      <button
+        type="button"
+        className={`${classes.quickAdd} ${classes.choose}${soldOut ? ` ${classes.chooseOut}` : ''}`}
+        onClick={() => onSelect?.(product)}
+        aria-label={soldOut ? t('product.row.outOfStock', { name: product.displayName }) : t('product.card.chooseFor', { name: product.displayName })}
+      >
         <ChevronIcon size={16} />
       </button>
     </div>

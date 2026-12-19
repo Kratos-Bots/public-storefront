@@ -1,8 +1,7 @@
 import { useContext, useMemo } from 'react';
 import { useSettings } from '@/app/settings.ts';
 import { useCatalog } from '@/features/catalog/use-catalog.ts';
-import { buildCategoryTree } from '@/features/catalog/category-tree.ts';
-import { categoryCounts, listedCount } from '@/features/catalog/filter.ts';
+import { catalogueTree, listedCount } from '@/features/catalog/filter.ts';
 import { useVariationPicker } from '@/features/catalog/variations.ts';
 import { BASE_TOKENS, type HeaderIconMode, type OptionValues, type Scheme, type TemplateTokens } from '@/templates/define.ts';
 import { useWarehouseOrdering } from '@/features/warehouses/use-warehouse.ts';
@@ -87,7 +86,7 @@ export function useCatalogStats(): CatalogStats {
   return useMemo(() => {
     const d = catalog.data;
     if (!d) return { productCount: null, categoryCount: null };
-    return { productCount: listedCount(d.products, grouped), categoryCount: buildCategoryTree(d.categories, categoryCounts(d.products, grouped)).length };
+    return { productCount: listedCount(d.products, grouped), categoryCount: catalogueTree(d.products, d.categories, grouped).length };
   }, [catalog.data, grouped]);
 }
 

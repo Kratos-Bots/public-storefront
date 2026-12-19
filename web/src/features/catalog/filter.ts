@@ -1,4 +1,4 @@
-import { collectDescendantIds } from '@/features/catalog/category-tree.ts';
+import { buildCategoryTree, collectDescendantIds, type CategoryNode } from '@/features/catalog/category-tree.ts';
 import type { Catalog, Category, Product } from '@/types/catalog.ts';
 
 export const bySortOrder = (a: Product, b: Product) =>
@@ -24,6 +24,18 @@ export function categoryCounts(products: Product[], grouped = false): Map<number
 export function listedCount(products: Product[], grouped: boolean): number {
   if (!grouped) return products.length;
   return new Set(products.map((p) => (p.parentId != null ? `f${p.parentId}` : `p${p.id}`))).size;
+}
+
+/**
+ * The category tree with its counts. Grouped, a category's count is the number of cards a shopper sees after opening it:
+ * the products `filterProducts` keeps for it (its own and every descendant's), a family counted once.
+ */
+export function catalogueTree(products: Product[], categories: Category[], grouped: boolean): CategoryNode[] {
+  const direct = categoryCounts(products, grouped);
+  if (!grouped) return buildCategoryTree(categories, direct);
+  const shown = new Map<number, number>();
+  for (const c of categories) shown.set(c.id, listedCount(filterProducts(products, categories, { categoryId: c.id, search: '' }), true));
+  return buildCategoryTree(categories, direct, shown);
 }
 
 export function filterProducts(products: Product[], categories: Category[], f: { categoryId: number | null; search: string }): Product[] {
