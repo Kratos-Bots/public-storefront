@@ -1,21 +1,23 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useSettings } from '@/app/settings.ts';
 import { useCurrency } from '@/features/warehouses/use-currency.ts';
-import { useCatalog, useProduct } from '@/features/catalog/use-catalog.ts';
+import { useCatalog, useProductView } from '@/features/catalog/use-catalog.ts';
+import { useVariationPicker } from '@/features/catalog/variations.ts';
 import { ProductImage } from '@/features/catalog/ProductImage.tsx';
 import { StockChip } from '@/features/catalog/StockChip.tsx';
 import { PromoBadge } from '@/features/catalog/PromoBadge.tsx';
 import { AddToCart } from '@/features/catalog/AddToCart.tsx';
+import { OptionPicker } from '@/features/catalog/OptionPicker.tsx';
 import { BulkPricing } from '@/features/catalog/BulkPricing.tsx';
 import { Provenance } from '@/features/catalog/Provenance.tsx';
 import { Description } from '@/features/catalog/Description.tsx';
 import { Coa } from '@/features/catalog/Coa.tsx';
 import { displayableCoas } from '@/features/catalog/coa-format.ts';
 import { Upsells } from '@/features/catalog/Upsells.tsx';
-import { BreadcrumbsView, groupClassMap, makeGroupView, productData, useAutoCoa } from '@/features/catalog/product-parts.tsx';
+import { BreadcrumbsView, groupClassMap, makeGroupView, productData, useAutoCoa, useAutoOptions, useProductOptions } from '@/features/catalog/product-parts.tsx';
 import { ContactLinks } from '@/components/ContactLinks.tsx';
 import { EmptyState } from '@/components/EmptyState.tsx';
 import { PageSkeleton } from '@/components/PageSkeleton.tsx';
@@ -80,8 +82,22 @@ function PageStock({ styleAttrs }: PartViewProps) {
 }
 
 function PageAddToCart({ styleAttrs }: PartViewProps) {
-  const { product } = ProductFamily.useData();
-  return <AddToCart product={product} size="lg" rootAttrs={styleAttrs} />;
+  const { product, options } = ProductFamily.useData();
+  // The picker the owner did not place sits right above the button, wherever the button is. The button is
+  // keyed by product so a pending "added" state never carries over to the next variation.
+  return (
+    <>
+      {options?.auto ? <OptionPicker axes={options.axes} choose={options.choose} product={product} /> : null}
+      <AddToCart key={product.id} product={product} size="lg" rootAttrs={styleAttrs} />
+    </>
+  );
+}
+
+/** ProductOptions, placed by the owner: the picker where they put it; nothing without a family. */
+function PageOptions({ styleAttrs }: PartViewProps) {
+  const { product, options } = ProductFamily.useData();
+  if (!options) return null;
+  return <OptionPicker axes={options.axes} choose={options.choose} product={product} rootAttrs={styleAttrs} />;
 }
 
 function PageDescription({ styleAttrs }: PartViewProps) {
@@ -126,7 +142,7 @@ function PageCoa({ styleAttrs }: PartViewProps) {
       <h2 id="coa-heading" className={classes.sectionHead}>
         {t('product.coa.heading')}
       </h2>
-      <Coa coas={product.coas} />
+      <Coa key={product.id} coas={product.coas} />
     </section>
   );
 }
@@ -158,7 +174,7 @@ function PageUpsells({ styleAttrs }: PartViewProps) {
 export const PAGE_VIEWS: FamilyValue<ProductData>['views'] = {
   ProductBreadcrumbs: BreadcrumbsView, ProductGallery: PageGallery, ProductTitle: PageTitle, ProductPrice: PagePrice,
   ProductStock: PageStock, ProductAddToCart: PageAddToCart, ProductDescription: PageDescription,
-  ProductBulkPricing: PageBulkPricing, ProductProvenance: PageProvenance, ProductCoa: PageCoa, ProductAsk: PageAsk,
+  ProductBulkPricing: PageBulkPricing, ProductProvenance: PageProvenance, ProductCoa: PageCoa, ProductOptions: PageOptions, ProductAsk: PageAsk,
   ProductUpsells: PageUpsells, ProductGroup: GroupView,
 };
 
@@ -182,10 +198,21 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
   const { brand } = useSettings();
   const { id } = useParams();
   const productId = Number(id);
-  const query = useProduct(productId);
+  const query = useProductView(productId);
   const catalog = useCatalog();
   const product = query.data;
-  const data = useMemo(() => (product ? productData(product, catalog.data?.categories ?? []) : null), [product, catalog.data]);
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  // A choice replaces the entry (Back leaves the product, not each choice), keeps the query string, and does not scroll.
+  // flushSync: the address, picker, title, price and button change in one commit, so a quick second choice is
+  // never computed from the product just left (a transition would leave that window open).
+  const choose = useCallback(
+    (next: { id: number }) => void navigate(`/p/${next.id}${search}`, { replace: true, preventScrollReset: true, flushSync: true }),
+    [navigate, search],
+  );
+  const options = useProductOptions(product, choose, useAutoOptions(s));
+  const picker = useVariationPicker();
+  const data = useMemo(() => (product ? productData(product, catalog.data?.categories ?? [], undefined, options) : null), [product, catalog.data, options]);
   const value = useMemo(() => (data ? { data, views: PAGE_VIEWS } : null), [data]);
   const autoCoa = useAutoCoa(product, s);
   // The layout's two columns start at 48em. Resolved synchronously (as CartRoute does) so a desktop visitor never
@@ -210,7 +237,8 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
   const mediaShows = slotShows(s.media.items, NO_SILENT);
   // Side by side, an automatically placed report goes under the photo so it is in view without scrolling; stacked
   // (a phone) it stays after the details. Either way it renders in exactly one place.
-  const coaUnderImage = twoColumns && mediaShows && autoCoa;
+  const twoColumnsWithMedia = twoColumns && mediaShows;
+  const coaUnderImage = twoColumnsWithMedia && autoCoa;
   return (
     <ProductFamily.Provider value={value}>
       <article className={`${classes.page} ${FADE}`}>
@@ -227,13 +255,15 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
           ) : null}
           {coaUnderImage ? (
             s.main({ className: classes.detail })
-          ) : autoCoa ? (
+          ) : autoCoa || (picker && !twoColumnsWithMedia) ? (
             // The owner's parts keep the exact element `s.main({ className })` draws (in the editor that is the
             // DropZone itself, so they stay its direct children), and the report follows in an outer column with
-            // the same gap. Only a product that has a report gets this wrapper.
+            // the same gap. Only a product that has a report gets this wrapper, and with the option picker on every
+            // product does: the report (or, on a shared link, the catalogue and so the picker) can arrive after the
+            // parts are on screen, and a wrapper that appears then would remount them (the picker loses focus).
             <div className={classes.detail}>
               {s.main({ className: classes.detail })}
-              <PageCoa props={{}} />
+              {autoCoa ? <PageCoa props={{}} /> : null}
             </div>
           ) : (
             s.main({ className: classes.detail })

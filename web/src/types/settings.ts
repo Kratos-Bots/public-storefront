@@ -29,6 +29,8 @@ export interface Features {
   warehouseSelect?: boolean;
   /** Ask the shopper to choose a warehouse before any catalogue page, once per visit. Absent — read as false. */
   warehousePrompt?: boolean;
+  /** Fold a product's variations into one card with an option picker. Absent — read as false. */
+  variationPicker?: boolean;
 }
 export type TemplateOptionValue = boolean | string;
 export interface Theme {

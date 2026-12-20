@@ -17,6 +17,9 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   useProduct: (id: number | null) => ({
     data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id), isPending: false, isError: false, refetch: () => {},
   }),
+  useProductView: (id: number | null) => ({
+    data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id), isPending: false, isError: false, refetch: () => {},
+  }),
 }));
 vi.mock('@/templates/hooks.ts', async (orig) => {
   const real = await orig<typeof import('@/templates/hooks.ts')>();
@@ -169,6 +172,36 @@ describe('rules with real parts (spec §4, §13)', () => {
     row.props.items = (row.props.items as ComponentData[]).filter((c) => c !== price);
     main.push({ type: 'Section', props: { id: 'sec', padding: 'lg', backgroundToken: 'none', textToken: 'none', width: 'rail', content: [price], blockStyle: { hide: 'mobile' } } });
     expect(rules(d)).toContain('hidden-required:Section');
+  });
+  describe('the option picker cannot be hidden per screen size (storefront page)', () => {
+    const picker = (extra: Record<string, unknown> = {}) => p('ProductOptions', { id: 'pd-opts', ...extra });
+    const grp = (id: string, items: ComponentData[], hide?: 'mobile' | 'desktop') =>
+      ({ type: 'ProductGroup', props: { id, kind: 'priceRow', items, ...(hide ? { blockStyle: { hide } } : {}) } }) as ComponentData;
+    const withMain = (extra: ComponentData[], layout: LayoutKind = 'storefront') => { const d = sfDefault(layout); slotOf(d, 'main').push(...extra); return d; };
+    it('a placed picker with hide set never keeps the setting', () => {
+      const r = validateDoc(withMain([picker({ blockStyle: { hide: 'mobile' } })]), 'product', 'storefront');
+      expect(r.issues.map((i) => i.rule)).toContain('field:ProductOptions.blockStyle.hide');
+      expect(JSON.stringify(r.doc)).not.toContain('"hide"');
+    });
+    it('a hidden group around the picker is hidden-required', () => {
+      for (const hide of ['mobile', 'desktop'] as const) {
+        expect(rules(withMain([grp('g1', [picker()], hide)]))).toContain('hidden-required:ProductGroup');
+      }
+    });
+    it('a hidden group around a nested group holding the picker is hidden-required', () => {
+      expect(rules(withMain([grp('g1', [grp('g2', [picker()])], 'mobile')]))).toContain('hidden-required:ProductGroup');
+      expect(rules(withMain([grp('g1', [grp('g2', [picker()], 'mobile')])]))).toContain('hidden-required:ProductGroup');
+    });
+    it('a visible group around the picker, and a hidden group without it, are fine', () => {
+      expect(rules(withMain([grp('g1', [picker()])])).filter((r) => r.startsWith('hidden-required'))).toEqual([]);
+      expect(rules(withMain([grp('g1', [p('ProductAsk', { id: 'ask2' })], 'mobile')])).filter((r) => r.startsWith('hidden-required'))).toEqual([]);
+      expect(rules(sfDefault())).toEqual([]);
+    });
+    it('the sheet draws no placed picker, so a hidden group around one is not rejected', () => {
+      for (const layout of ['menu', 'webapp'] as const) {
+        expect(rules(withMain([grp('g1', [picker()], 'mobile')], layout), layout).filter((r) => r.startsWith('hidden-required'))).toEqual([]);
+      }
+    });
   });
   it('the price in a hidden column is part-required only', () => {
     const d = sfDefault();

@@ -13,6 +13,7 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   CATALOG_KEY: ['catalog'],
   useCatalog: () => ({ data: state.catalog, isPending: false, isError: false, refetch: () => {} }),
   useProduct: (id: number | null) => ({ data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id), isPending: false, isError: false, refetch: () => {} }),
+  useProductView: (id: number | null) => ({ data: id == null ? undefined : state.catalog?.products.find((p) => p.id === id), isPending: false, isError: false, refetch: () => {} }),
 }));
 
 import { RenderDoc } from '@/builder/render.tsx';

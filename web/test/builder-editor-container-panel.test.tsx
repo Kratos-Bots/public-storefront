@@ -57,7 +57,7 @@ describe('container parts (pure)', () => {
     const item = trimmed();
     const states = partStates(item, 'storefront');
     expect(states.map((s) => s.type)).toEqual(['ProductBreadcrumbs', 'ProductGallery', 'ProductTitle', 'ProductPrice', 'ProductStock',
-      'ProductAddToCart', 'ProductDescription', 'ProductBulkPricing', 'ProductProvenance', 'ProductAsk', 'ProductUpsells', 'ProductCoa']);
+      'ProductAddToCart', 'ProductDescription', 'ProductBulkPricing', 'ProductProvenance', 'ProductAsk', 'ProductUpsells', 'ProductCoa', 'ProductOptions']);
     const by = Object.fromEntries(states.map((s) => [s.type, s]));
     expect(by.ProductDescription!.present).toBe(false);
     expect(by.ProductBulkPricing!.present).toBe(false);
@@ -71,7 +71,7 @@ describe('container parts (pure)', () => {
   it('partStates in the menu layout leaves out the add to cart button', () => {
     const states = partStates(productDetail('menu'), 'menu');
     expect(states.map((s) => s.type)).not.toContain('ProductAddToCart');
-    expect(states.every((s) => s.present || s.type === 'ProductBreadcrumbs' || s.type === 'ProductCoa')).toBe(true);
+    expect(states.every((s) => s.present || s.type === 'ProductBreadcrumbs' || s.type === 'ProductCoa' || s.type === 'ProductOptions')).toBe(true);
   });
 
   it('partStates of a non-container is empty', () => {
@@ -173,7 +173,7 @@ describe('<ContainerPanel />', () => {
     expect(screen.getByRole('region', { name: 'Parts' })).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Parts' });
     const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(13);
     const row = (label: string) => rows.find((r) => within(r).queryByText(label))!;
     expect(within(row('Description')).getByText('Removed')).toBeInTheDocument();
     expect(within(row('Ask a question')).getByText('On the page')).toBeInTheDocument();

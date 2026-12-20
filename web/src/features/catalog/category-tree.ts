@@ -9,10 +9,13 @@ export type CategoryNode = Category & { children: CategoryNode[]; productCount: 
  *
  * @param categories — flat list (already filtered to only visible ones)
  * @param countsById — direct product counts keyed by categoryId
+ * @param shownById — when given, each node's `productCount` is this number instead of the sum
+ *   (the grouped catalogue, where a family spanning children must not count twice in its parent)
  */
 export function buildCategoryTree(
   categories: Category[],
   countsById: Map<number, number>,
+  shownById?: Map<number, number>,
 ): CategoryNode[] {
   // Index nodes
   const byId = new Map<number, CategoryNode>();
@@ -34,7 +37,7 @@ export function buildCategoryTree(
   const sumCounts = (node: CategoryNode): number => {
     let total = countsById.get(node.id) ?? 0;
     for (const child of node.children) total += sumCounts(child);
-    node.productCount = total;
+    node.productCount = shownById ? (shownById.get(node.id) ?? 0) : total;
     return total;
   };
   for (const root of roots) sumCounts(root);

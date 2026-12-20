@@ -170,6 +170,9 @@ export function containerOfDoc(docKey: DocKey, _layout: LayoutKind): ContainerNa
   return Object.hasOwn(DOC_CONTAINER, docKey) ? DOC_CONTAINER[docKey]! : null;
 }
 
+/** A choice in the option picker: the editor shows that variation by switching "Preview with". */
+const pickProduct = (id: number) => useEditorStore.getState().setPreviewProduct(id);
+
 /**
  * The mode the editor's canvas and exact preview run in. A read-only view (a published version) is
  * the shopper's view, so it carries no preview states or fixtures: the containers read live data.
@@ -181,7 +184,7 @@ export function useEditorMode(editing: boolean): BuilderMode {
   const readOnly = useEditorStore((s) => s.readOnly);
   const picked = useEditorStore((s) => s.previewStates);
   return useMemo(() => {
-    if (readOnly) return { editing, previewAs, previewStates: null, previewFixtures: null };
-    return { editing, previewAs, previewStates: previewStatesFor(picked), previewFixtures: previewFixturesFor(picked) };
+    if (readOnly) return { editing, previewAs, previewStates: null, previewFixtures: null, pickProduct };
+    return { editing, previewAs, previewStates: previewStatesFor(picked), previewFixtures: previewFixturesFor(picked), pickProduct };
   }, [editing, previewAs, readOnly, picked]);
 }

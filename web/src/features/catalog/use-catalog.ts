@@ -65,3 +65,21 @@ export function useProduct(id: number | null) {
     enabled: id !== null && Number.isFinite(id) && (audience !== null || open),
   });
 }
+
+/**
+ * `useProduct` for the surfaces that carry the option picker. With the picker on, the catalogue's own
+ * entry for the id stands in only until the request answers, so choosing a variation shows its name and
+ * price at once instead of a skeleton; once the request has an answer (or an error) it is the request
+ * that is shown. A key that has no catalogue entry, or the picker off, is exactly `useProduct`: the same
+ * request, the same loading and error states. Nothing is ever carried from the previous id (no
+ * `placeholderData`), so a product is never shown under another's address.
+ */
+export function useProductView(id: number | null) {
+  const query = useProduct(id);
+  const picker = useSettings().features?.variationPicker === true;
+  // The same query the surfaces already hold; with the picker off it is disabled, so this hook starts no request.
+  const listed = useCatalog({ enabled: picker }).data?.products;
+  if (!picker || !query.isPending || id === null) return query;
+  const entry = listed?.find((p) => p.id === id);
+  return entry ? ({ ...query, data: entry, isPending: false, isSuccess: true, status: 'success' } as unknown as typeof query) : query;
+}

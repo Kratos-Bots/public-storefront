@@ -339,7 +339,7 @@ function containerIssues(item: ComponentData, def: AnyBlock, docKey: DocKey, lay
   const noun = FAMILY_NOUN[spec.family];
   const blockId = item.props.id;
   const required = new Set(requiredParts(def.name, layout));
-  const guarded = new Set([...required, ...(spec.noHide ?? [])]);
+  const guarded = new Set([...required, ...(spec.noHide ?? []).filter((t) => spec.noHideOnly?.[t]?.includes(layout) ?? true)]);
   const counts = new Map<string, number>();
   // One issue per hidden holder (its first required part), like the doc-level rule.
   const hiddenHolders = new Map<ComponentData, string>();

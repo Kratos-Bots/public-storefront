@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bySortOrder, categoryCounts, filterProducts, findCategoryBySlugOrId, upsellsFor } from '@/features/catalog/filter.ts';
+import { groupVariations } from '@/features/catalog/variations.ts';
+import { bySortOrder, catalogueTree, categoryCounts, filterProducts, findCategoryBySlugOrId, listedCount, upsellsFor } from '@/features/catalog/filter.ts';
 import type { Catalog, Category, Product } from '@/types/catalog.ts';
 
 function product(overrides: Partial<Product> & { id: number }): Product {
@@ -148,5 +149,47 @@ describe('upsellsFor', () => {
   it('returns an empty array when there is no catalog yet', () => {
     const p = product({ id: 10, upsellProductIds: [1, 2] });
     expect(upsellsFor(p, undefined)).toEqual([]);
+  });
+});
+
+describe('grouped counts', () => {
+  const fam = (id: number, categoryId: number | null, parentId: number | null) => product({ id, categoryId, parentId });
+  it('counts a family once per category, and every product when not grouped', () => {
+    const list = [fam(1, 5, 100), fam(2, 5, 100), fam(3, 5, null), fam(4, 6, 100)];
+    expect([...categoryCounts(list)]).toEqual([[5, 3], [6, 1]]);
+    expect([...categoryCounts(list, true)]).toEqual([[5, 2], [6, 1]]);
+  });
+  it('lists a family as one', () => {
+    const list = [fam(1, 5, 100), fam(2, 5, 100), fam(3, 5, null), fam(4, 6, 101)];
+    expect(listedCount(list, false)).toBe(4);
+    expect(listedCount(list, true)).toBe(3);
+  });
+});
+
+describe('grouped category tree counts', () => {
+  // P(1) has its own product and two children A(2), B(3); a family spans both children.
+  const cats = [category({ id: 1 }), category({ id: 2, parentId: 1 }), category({ id: 3, parentId: 1 }), category({ id: 4 })];
+  const list = [
+    product({ id: 1, categoryId: 1 }),
+    product({ id: 2, categoryId: 2, parentId: 100 }), product({ id: 3, categoryId: 3, parentId: 100 }), product({ id: 4, categoryId: 2, parentId: 100 }),
+    product({ id: 5, categoryId: 2 }),
+    product({ id: 6, categoryId: 4, parentId: 101 }), product({ id: 7, categoryId: 4, parentId: 101 }),
+  ];
+  const flat = (nodes: ReturnType<typeof catalogueTree>): Array<{ id: number; productCount: number }> =>
+    nodes.flatMap((n) => [{ id: n.id, productCount: n.productCount }, ...flat(n.children)]);
+
+  it('every category shows as many as the folded list shows after opening it', () => {
+    for (const n of flat(catalogueTree(list, cats, true))) {
+      const shown = groupVariations(filterProducts(list, cats, { categoryId: n.id, search: '' })).length;
+      expect(n.productCount, `category ${n.id}`).toBe(shown);
+    }
+    const byId = new Map(flat(catalogueTree(list, cats, true)).map((n) => [n.id, n.productCount]));
+    expect(byId.get(1)).toBe(3); // own product, the family once, the single product
+  });
+
+  it('is today\'s plain sum with the flag off', () => {
+    const byId = new Map(flat(catalogueTree(list, cats, false)).map((n) => [n.id, n.productCount]));
+    expect(byId.get(1)).toBe(5);
+    expect(byId.get(4)).toBe(2);
   });
 });

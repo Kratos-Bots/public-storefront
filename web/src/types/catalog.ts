@@ -29,7 +29,15 @@ export interface Product {
   promotions?: import('./cart.ts').PromotionTag[];
   /** Newest first. Absent on a backend that predates COAs — treat like []. */
   coas?: ProductCoa[];
+  /** The variation family this product belongs to. Absent on a backend that predates option pickers — treat like null. */
+  parentId?: number | null; parentName?: string | null;
+  /** This variation's choices, in option-type order. Absent — treat like []. */
+  options?: ProductOption[];
 }
+export interface ProductOption { typeId: number; name: string; display: 'dropdown' | 'buttons'; value: string }
+export interface VariationGroup { parentId: number; name: string; members: Product[]; showFrom: boolean }
+/** A card's product. With `variationGroup` it stands for a family: id is the variation it opens, displayName the family's name, price the lowest. */
+export interface ListedProduct extends Product { variationGroup?: VariationGroup }
 export interface Category { id: number; name: string; slug: string | null; parentId: number | null; sortOrder: number; emoji: string | null }
 export interface Catalog { products: Product[]; categories: Category[] }
 export type StockStatus = 'in' | 'low' | 'out';

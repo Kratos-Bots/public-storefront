@@ -170,3 +170,88 @@
   border-radius: var(--sf-card-radius);
   background: var(--sf-surface-2);
 }
+
+/* The pinned footer with a variation picker: the picker over the Add to cart button. The footer stays
+   within 45% of the sheet (the sheet is 88dvh on a phone, the full height beside the list from 62em):
+   the picker scrolls inside its own box, so the button never leaves the screen. The box never gets
+   less than one full row of controls (--row: the label over a 44px control and its focus ring); where
+   that and the 45% disagree, the row wins. */
+.footerStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.pickerBox {
+  --row: 4.75rem;
+  max-height: max(var(--row), calc(45dvh * 0.88 - 6.25rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the focus ring of the first and last control, which overflow clips. */
+  margin: -4px;
+  padding: 4px;
+}
+
+/* Nothing to draw if the shop has ordering off (the button renders null): no empty cell, no stray gap. */
+.addCell:empty {
+  display: none;
+}
+
+@media (min-width: 62em) {
+  .pickerBox {
+    max-height: max(var(--row), calc(45dvh - 6.25rem));
+  }
+}
+
+/* A short viewport (a phone on its side) cannot spare a stacked footer: 150px of a 340px sheet leaves the
+   page behind it a letterbox. The picker and the button sit side by side instead, so the footer is one row
+   tall. The picker takes the room the button leaves; the button keeps its whole label (it is as wide as its
+   text, however long: a pre-order of 12 at four figures is about 290px) and its full height. The box is at most
+   45% of the sheet less the footer's own padding, never under one row; with more controls than that it scrolls,
+   and the edge that has more fades. Below 34rem (a short but narrow window, such as a phone held upright with its
+   keyboard up) the row would leave the picker a sliver, so that stays stacked: the sheet is tall enough there. */
+@media (max-height: 30rem) and (min-width: 34rem) and (max-width: 61.99em) {
+  .footerStack {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .pickerBox {
+    flex: 1 1 0;
+    min-width: 0;
+    max-height: max(var(--row), calc(45dvh * 0.88 - 1.5rem - env(safe-area-inset-bottom, 0px)));
+  }
+
+  .addCell {
+    flex: none;
+  }
+}
+
+@media (max-height: 30rem) {
+  .pickerBox[data-below] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+  }
+
+  .pickerBox[data-above] {
+    -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to top, #000 calc(100% - 1.5rem), transparent);
+  }
+
+  .pickerBox[data-above][data-below] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  }
+}
+
+/* The editor's note where a placed option picker would be: the sheet draws the picker in its footer instead. */
+.editorNote {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: var(--sf-card-radius);
+  color: var(--sf-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}

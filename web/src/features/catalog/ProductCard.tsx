@@ -12,16 +12,19 @@ import { useCardDesign } from '@/builder/card-design.tsx';
 import { CardTileFamily, type CardData } from '@/builder/families.ts';
 import { fixedSlot, type FamilyValue, type PartViewProps } from '@/builder/parts.ts';
 import type { SlotRender } from '@/builder/define.ts';
-import type { Product } from '@/types/catalog.ts';
+import type { ListedProduct } from '@/types/catalog.ts';
+import { useCardPrice } from '@/features/catalog/folded.tsx';
 import { useOutOfStockInPriceSlot } from '@/features/catalog/stock-price.ts';
 import { bestTier } from '@/features/catalog/best-tier.ts';
 import { usePriceInAddSlot } from '@/features/catalog/paused-price.ts';
 import { useWarehouseOrdering } from '@/features/warehouses/use-warehouse.ts';
 import classes from '@/features/catalog/ProductCard.module.css';
+import addClasses from '@/features/catalog/AddToCart.module.css';
 import imageClasses from '@/features/catalog/ProductImage.module.css';
 
 export interface ProductCardProps {
-  product: Product;
+  /** A folded product (`variationGroup`) is drawn for display and opening only: no add, no stepper. */
+  product: ListedProduct;
   /** The first row of the grid loads its images straight away. */
   eager?: boolean;
   /** False when nothing in the visible set has a photo: the well is dropped entirely. */
@@ -107,13 +110,14 @@ function TileFlags({ styleAttrs }: PartViewProps) {
 }
 
 /** The price and its bulk rung: in the foot's own column, or (ordering paused) inside the Add slot. */
-function PriceStack({ product, className, styleAttrs }: { product: Product; className: string; styleAttrs?: PartViewProps['styleAttrs'] }) {
+function PriceStack({ product, className, styleAttrs }: { product: ListedProduct; className: string; styleAttrs?: PartViewProps['styleAttrs'] }) {
   const currency = useCurrency();
   const best = bestTier(product);
   const outInPrice = useOutOfStockInPriceSlot(product);
+  const shown = useCardPrice(product);
   return (
     <p className={className} {...styleAttrs}>
-      <span className={classes.price} data-sf-part="price">{outInPrice ? <StockChip status="out" /> : formatMoney(product.price, currency)}</span>
+      <span className={classes.price} data-sf-part="price">{outInPrice ? <StockChip status="out" /> : shown}</span>
       {best && !outInPrice ? (
         <span className={classes.tier}>
           {best.minQuantity}+ {formatMoney(best.price, currency)}
@@ -127,6 +131,31 @@ function TilePrice({ styleAttrs }: PartViewProps) {
   const { product, addCarriesPrice } = CardTileFamily.useData();
   // Ordering paused: the Add part carries the price, so it is not drawn twice.
   return usePriceInAddSlot(addCarriesPrice) ? null : <PriceStack product={product} className={classes.prices} styleAttrs={styleAttrs} />;
+}
+
+/** The folded card's action: a link into the product, in the quick-add's own skin. Nothing when the shop does not take orders. */
+function ChooseOptions({ product, styleAttrs }: { product: ListedProduct; styleAttrs?: PartViewProps['styleAttrs'] }) {
+  const { features } = useSettings();
+  const { paused } = useWarehouseOrdering();
+  const { t } = useText();
+  if (!features.ordering || paused) return null;
+  // Nothing to buy in the family: the link still opens the product, but wears the out-of-stock action's look and words.
+  // `data-disabled` is the skin templates paint for a disabled button; the link itself is not disabled.
+  const soldOut = !product.inStock && !product.isPreorder;
+  const label = t('common.product.outOfStock');
+  return (
+    <Link
+      to={`/p/${product.id}`}
+      className={`${addClasses.button} ${addClasses.sm} ${classes.choose}${soldOut ? ` ${classes.chooseOut}` : ''}`}
+      aria-label={soldOut ? t('product.add.labelWithName', { label, name: product.displayName }) : t('product.card.chooseFor', { name: product.displayName })}
+      data-sf-part="button"
+      data-variant="filled"
+      data-disabled={soldOut ? '' : undefined}
+      {...styleAttrs}
+    >
+      <span className={addClasses.label}>{soldOut ? label : t('product.card.choose')}</span>
+    </Link>
+  );
 }
 
 function TileAdd({ styleAttrs }: PartViewProps) {
@@ -147,7 +176,7 @@ function TileAdd({ styleAttrs }: PartViewProps) {
   }
   return (
     <div className={classes.add} {...styleAttrs}>
-      <AddToCart product={product} size="sm" showPrice={false} />
+      {product.variationGroup ? <ChooseOptions product={product} /> : <AddToCart product={product} size="sm" showPrice={false} />}
     </div>
   );
 }

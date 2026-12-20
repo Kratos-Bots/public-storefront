@@ -44,6 +44,8 @@ export interface ContainerSpec {
   order?: (slots: Readonly<Record<string, readonly ComponentData[]>>, props: Record<string, unknown>) => { message: string; blockId?: string } | null;
   /** Parts that may never sit under a hidden block (required parts are always included). */
   noHide?: readonly string[];
+  /** Limits a `noHide` part to the layouts listed (absent: every layout), for a part a layout never draws. */
+  noHideOnly?: Readonly<Record<string, readonly LayoutKind[]>>;
   /** Every non-part block inside must have category 'content'. */
   contentOnly?: boolean;
   /** Where "Add block" puts a part when nothing inside the container is selected. */

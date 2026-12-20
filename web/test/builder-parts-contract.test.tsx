@@ -25,6 +25,7 @@ const PARTS: Record<string, { family: PartFamily; style: { target: StyleTarget; 
   ProductBulkPricing: { family: 'product', style: T('root', BOX, TEXT, VIS) },
   ProductProvenance: { family: 'product', style: T('root', BOX, TEXT, VIS) },
   ProductCoa: { family: 'product', style: T('root', BOX, TEXT, VIS) },
+  ProductOptions: { family: 'product', style: T('root', BOX) },
   ProductAsk: { family: 'product', style: T('root', BOX, TEXT, VIS) },
   ProductUpsells: { family: 'product', style: T('root', BOX, VIS) },
   ProductGroup: { family: 'product', style: T('root', BOX, ['align'], VIS) },

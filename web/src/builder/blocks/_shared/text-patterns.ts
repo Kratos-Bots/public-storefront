@@ -26,7 +26,7 @@ export const SECTION_LABEL_TEXT: readonly TextKeyPattern[] = ['templates.dark-lu
 
 /** A product card or row with its add-to-cart control (grid, list, featured products, upsells). */
 export const PRODUCT_CARD_TEXT: readonly TextKeyPattern[] = [
-  'product.add.*', 'product.stock.*', 'product.limit.*', 'product.row.*', 'common.product.*', 'common.qty.*',
+  'product.add.*', 'product.card.*', 'product.stock.*', 'product.limit.*', 'product.row.*', 'common.product.*', 'common.qty.*',
 ];
 
 /** The catalogue pages' shared chrome: category navigation, filters and the empty / error states. */

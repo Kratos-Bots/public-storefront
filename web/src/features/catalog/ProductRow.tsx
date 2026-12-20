@@ -6,11 +6,12 @@ import { addToCart, setCartQuantity } from '@/features/cart/useServerCart.ts';
 import { deriveStockStatus, formatMoney } from '@/lib/format.ts';
 import { StockChip } from '@/features/catalog/StockChip.tsx';
 import { PromoBadge } from '@/features/catalog/PromoBadge.tsx';
-import { MinusIcon, PlusIcon } from '@/components/icons.tsx';
+import { ChevronIcon, MinusIcon, PlusIcon } from '@/components/icons.tsx';
 import { rowAnim } from '@/lib/motion.ts';
 import { cappedCeiling } from '@/features/cart/order-unit-limit.ts';
 import { useOrderUnitLimit } from '@/features/cart/useOrderUnitLimit.ts';
-import type { Product } from '@/types/catalog.ts';
+import type { ListedProduct, Product } from '@/types/catalog.ts';
+import { useCardPrice } from '@/features/catalog/folded.tsx';
 import { useOutOfStockInPriceSlot } from '@/features/catalog/stock-price.ts';
 import { bestTier } from '@/features/catalog/best-tier.ts';
 import { usePriceInAddSlot } from '@/features/catalog/paused-price.ts';
@@ -23,7 +24,8 @@ import type { SlotRender } from '@/builder/define.ts';
 import classes from '@/features/catalog/ProductRow.module.css';
 
 export interface ProductRowProps {
-  product: Product;
+  /** A folded product (`variationGroup`) is drawn for display and opening only: no add, no stepper. */
+  product: ListedProduct;
   /** Opens the detail sheet. The whole row is the target; the gutter sits above it. */
   onSelect: (product: Product) => void;
   /** Position in the list, for the entrance stagger. Omit when a wrapping
@@ -82,11 +84,13 @@ function RowMeta({ styleAttrs }: PartViewProps) {
   const best = bestTier(product);
   // With product codes hidden an ordinary line can have nothing to say under its name.
   const promoted = (product.promotions?.length ?? 0) > 0;
-  const hasMeta = showSku || promoted || product.minOrderQuantity != null || !!best || product.isPreorder || status !== 'in';
+  // A folded row has no code of its own to print.
+  const code = showSku && !product.variationGroup;
+  const hasMeta = code || promoted || product.minOrderQuantity != null || !!best || product.isPreorder || status !== 'in';
   return hasMeta ? (
     <p className={classes.meta} {...styleAttrs}>
       <PromoBadge promotions={product.promotions} />
-      {showSku ? <span className={classes.sku}>{product.sku}</span> : null}
+      {code ? <span className={classes.sku}>{product.sku}</span> : null}
       {product.minOrderQuantity != null ? (
         <span className={classes.limit}>{t('product.limit.min', { min: product.minOrderQuantity })}</span>
       ) : null}
@@ -102,12 +106,12 @@ function RowMeta({ styleAttrs }: PartViewProps) {
 }
 
 /** The price itself: in its own column, or (ordering paused) inside the Add slot. */
-function PriceText({ product, styleAttrs }: { product: Product; styleAttrs?: PartViewProps['styleAttrs'] }) {
-  const currency = useCurrency();
+function PriceText({ product, styleAttrs }: { product: ListedProduct; styleAttrs?: PartViewProps['styleAttrs'] }) {
   const outInPrice = useOutOfStockInPriceSlot(product);
+  const shown = useCardPrice(product);
   return (
     <p className={outInPrice ? `${classes.price} ${classes.priceOut}` : classes.price} data-sf-part="price" {...styleAttrs}>
-      {outInPrice ? <StockChip status="out" /> : formatMoney(product.price, currency)}
+      {outInPrice ? <StockChip status="out" /> : shown}
     </p>
   );
 }
@@ -118,7 +122,8 @@ function RowPrice({ styleAttrs }: PartViewProps) {
   return usePriceInAddSlot(addCarriesPrice) ? null : <PriceText product={product} styleAttrs={styleAttrs} />;
 }
 
-function RowAdd({ styleAttrs }: PartViewProps) {
+/** The gutter of a plain product: the quick add, or the stepper once it is in the cart. */
+function RowQuickAdd({ styleAttrs }: PartViewProps) {
   const { product, addCarriesPrice } = CardRowFamily.useData();
   // Paused: the Add part carries the price only when it is drawn on every viewport (`addCarriesPrice`). A design that hides it on
   // one viewport keeps the Price part everywhere instead, so this part then draws nothing: one price at every width.
@@ -191,6 +196,38 @@ function RowAdd({ styleAttrs }: PartViewProps) {
       <PriceText product={product} />
     </div>
   ) : null;
+}
+
+/** The gutter of a folded row: one chevron into the product, same fixed width, never the cart. */
+function RowChoose({ styleAttrs }: PartViewProps) {
+  const { product, addCarriesPrice, onSelect } = CardRowFamily.useData();
+  const priceHere = usePriceInAddSlot(addCarriesPrice);
+  const { features } = useSettings();
+  const { paused } = useWarehouseOrdering();
+  const { t } = useText();
+  // Nothing to buy in the family: the button still opens the product, in the out-of-stock action's look and words.
+  const soldOut = !product.inStock && !product.isPreorder;
+  return features.ordering && !paused ? (
+    <div className={classes.gutter} {...styleAttrs}>
+      <button
+        type="button"
+        className={`${classes.quickAdd} ${classes.choose}${soldOut ? ` ${classes.chooseOut}` : ''}`}
+        onClick={() => onSelect?.(product)}
+        aria-label={soldOut ? t('product.row.outOfStock', { name: product.displayName }) : t('product.card.chooseFor', { name: product.displayName })}
+      >
+        <ChevronIcon size={16} />
+      </button>
+    </div>
+  ) : priceHere ? (
+    <div className={`${classes.gutter} ${classes.gutterPrice}`} {...styleAttrs}>
+      <PriceText product={product} />
+    </div>
+  ) : null;
+}
+
+function RowAdd(props: PartViewProps) {
+  const { product } = CardRowFamily.useData();
+  return product.variationGroup ? <RowChoose {...props} /> : <RowQuickAdd {...props} />;
 }
 
 export const ROW_VIEWS: FamilyValue<CardData>['views'] = {

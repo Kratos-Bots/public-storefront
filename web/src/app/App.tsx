@@ -4,6 +4,7 @@ import { Notifications } from '@mantine/notifications';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { queryClient } from '@/lib/query-client.ts';
 import { RouterProvider } from 'react-router';
+import { flushSync } from 'react-dom';
 import { SETTINGS_KEY, useSettings, useSettingsQuery } from '@/app/settings.ts';
 import { closedGate, isClosedExemptPath } from '@/app/closed-gate.ts';
 import { BanGate } from '@/app/BanGate.tsx';
@@ -143,7 +144,8 @@ function ThemedApp({ settings }: { settings: StorefrontSettings }) {
           <BanGate>
             <ClosedGate>
               <WarehouseSync />
-              <RouterProvider router={router} />
+              {/* flushSync is what react-router/dom would pass; navigations that ask for it (the option picker's choices) commit at once. */}
+              <RouterProvider router={router} flushSync={(fn) => { flushSync(fn); }} />
             </ClosedGate>
           </BanGate>
         </TextProvider>

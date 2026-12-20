@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import type { ReactNode } from 'react';
 import type { Catalog } from '@/types/catalog.ts';
 import type { StorefrontSettings } from '@/types/settings.ts';
-import { catalogOf, SETTINGS, baseProduct } from './helpers/product-fixtures.ts';
+import { catalogOf, SETTINGS, baseProduct, variation } from './helpers/product-fixtures.ts';
 
 const state = vi.hoisted(() => ({ settings: {} as StorefrontSettings, catalog: undefined as Catalog | undefined }));
 const answer = <T,>(data: T) => ({ data, isPending: false, isError: false, refetch: () => {} });
@@ -16,6 +16,7 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   CATALOG_KEY: ['catalog'],
   useCatalog: () => answer(state.catalog),
   useProduct: (id: number | null) => answer(id == null ? undefined : state.catalog?.products.find((p) => p.id === id)),
+  useProductView: (id: number | null) => answer(id == null ? undefined : state.catalog?.products.find((p) => p.id === id)),
 }));
 // The chrome-less frame, reduced to what it must see from the exact preview (spec §6.2).
 vi.mock('@/layouts/Chromeless.tsx', async () => {
@@ -147,6 +148,23 @@ describe('SheetStage', () => {
     expect(body.querySelector('[data-sf-part="button"]')).toBeNull();
     expect(foot.querySelector('[data-sf-part="button"]')).not.toBeNull();
     expect(body.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('draws the option picker in the footer copy for a product with a family, once, and none with the flag off', () => {
+    const family = [variation(31, { size: 'S', pack: 'Single' }), variation(32, { size: 'M', pack: 'Single' })];
+    state.catalog = catalogOf(...family);
+    useEditorStore.setState({ previewProductId: 31 });
+    state.settings = { ...MENU, features: { ...MENU.features, variationPicker: true } } as StorefrontSettings;
+    const on = render(wrap(<SheetStage><RenderDoc doc={defaultDoc('product', 'menu')!} docKey="product" layout="menu" /></SheetStage>));
+    const foot = on.container.querySelector<HTMLElement>('[data-sf-builder-sheet] [inert]:last-of-type')!;
+    expect(foot.querySelector('[data-sf-picker]')).not.toBeNull();
+    expect(within(foot).getByRole('combobox', { name: 'Size', hidden: true })).toBeInTheDocument();
+    expect(foot.querySelector('[data-sf-part="button"]')).not.toBeNull();
+    expect(on.container.querySelectorAll('[data-sf-picker]')).toHaveLength(1);
+    on.unmount();
+    state.settings = MENU;
+    const off = render(wrap(<SheetStage><RenderDoc doc={defaultDoc('product', 'menu')!} docKey="product" layout="menu" /></SheetStage>));
+    expect(off.container.querySelector('[data-sf-picker]')).toBeNull();
   });
 
   it('follows Preview with, and names the category in the eyebrow', () => {

@@ -954,6 +954,7 @@ sheet's `ProductGallery` still renders nothing without a photo. On the sheet the
 | `ProductBulkPricing` | `<section aria-labelledby="bulk-heading">` | `<section class="block">` | all |
 | `ProductProvenance` | `<section aria-labelledby="provenance-heading">` | `<section class="block">` | all |
 | `ProductCoa` ("Lab report") | `<section aria-labelledby="coa-heading">` | `<section class="block">` | all |
+| `ProductOptions` ("Option picker") | `OptionPicker` (`<div data-sf-picker>`): a native select per dropdown option, native radios per buttons option | nothing (the sheet's pinned footer draws it) | all |
 | `ProductAsk` | `<section class="ask">` + contact links | `<section class="block">` | all |
 | `ProductUpsells` | `Upsells` (cards) | `Upsells onSelect` (rows, swap in place) | all |
 | `ProductGroup` | `kind` `priceRow` ("Side by side"), `identity` ("Text beside thumbnail"), `identityText` ("Text column"); one slot `items` | same classes | all |
@@ -965,6 +966,49 @@ contact links or curated upsells). Defaults — *storefront*: `top` [Breadcrumbs
 · `main` [Title, Group(priceRow)[Price, Stock], AddToCart, Description, BulkPricing, Provenance, Ask]
 · `below` [Upsells]. *menu, webapp*: `top` [] · `media` [] · `main` [Group(identity)[Group(identityText)
 [Title, Price, Stock], Gallery], Description, BulkPricing, Provenance, Ask] · `below` [Upsells].
+
+`ProductOptions` (the variation picker, drawn only when `features.variationPicker` is on and the product has a family of
+two or more listed variations) is not in those defaults either. On the page it is drawn by the Add to cart view itself,
+directly above the button (full line, wherever the button sits), unless the owner has placed the part anywhere in the
+slots, in which case only that one draws. `ProductAddToCart` is required on the page, so a stored page design without it is
+replaced by the built-in page (with the picker above its button); only an unguarded document (a unit test) can have neither, and
+then draws no picker.
+On the sheet the container draws it once in the pinned footer above Add to cart (compact, at most 45% of the sheet), whether
+or not the part is placed, and a placed part draws nothing there (on the editor's canvas it shows a one-line note saying the
+picker is pinned above the button, and the editor's sheet stage draws the picker in its inert footer copy). In a short
+viewport (`max-height: 30rem`, from 34rem to 62em wide: a phone on its side; narrower stays stacked) the picker and the button sit side by side in the footer,
+and the picker box never gets less than one full row of controls; with more controls than fit it scrolls and the cut edge
+fades. When the sheet moves to a product outside the previous one's family (an upsell) with the picker on, the body goes
+back to the top; a choice inside the family keeps the scroll. The family comes from the full catalogue list
+(`familyMembers`); choosing a value replaces the history entry (`/p/<id>` with the query string kept, no scroll reset; the
+sheet calls `onSelect`, which replaces `?p=`). `useProductView` shows the catalogue's entry for the id only until the
+product request answers.
+
+**The flag and the cards it changes.** Everything about variation families is behind `settings.features.variationPicker`
+(read as `=== true`; absent or false is exactly today's storefront). The owner switches it on in the admin under
+Storefront settings, Features ("Group variations on one product card"); it is off by default. The family is the listed
+products sharing a non-null `parentId`, and each product's `options` (`typeId`, `name`, `display`, `value`) say what it
+is. With the flag on:
+
+- Lists (`ProductGrid`, `ProductList`, a `FeaturedProducts` rail fed by a category, and the counts in `CategoryNav` and
+  the catalogue hero) group after the category and search filters, so a card describes the members that passed. One member
+  left is its own ordinary card, with quick add. The family card is named after the first member's `displayName` minus its
+  own `name` (else `parentName`), opens the first member that can be bought (else the first), and shows the lowest price,
+  as "From {price}" when the members' prices differ. Its action is a "Choose options" link, never a quick add; it reads as
+  out of stock only when no member can be bought. Picked `FeaturedProducts` and upsells stay the exact variation the owner
+  chose.
+- The picker has one control per option type that has two or more values in the family: a native select for a `dropdown`
+  type, native radios for a `buttons` type. A value that does not exist together with the earlier choices is disabled (an
+  incomplete family); a sold-out one stays selectable and says "{value} — out of stock". If any member lacks an option
+  another has, a member has no options, or two members have the same values, the picker is one select of the members' own
+  names. Option names and values are the shop's own text and are not translated.
+- Choosing keeps the other options where the variation exists, else moves to the first one that does. An old `/p/<id>`
+  link to any variation opens it with its values selected, even when it is out of stock. In the editor a choice (in the
+  exact preview) switches "Preview with" to that variation instead of navigating.
+- The picker cannot be hidden per screen size: `ProductOptions` has no Visibility setting, and on the storefront page a
+  hidden group (at any depth) around it fails the rules (`hidden-required:ProductGroup`), because it is the only way to
+  reach the other variations. The sheet draws a placed part as nothing, so the rule does not apply there (`noHideOnly`).
+- A family only available to pre-order is not "in stock" (so no Low stock flag) and not sold out: it keeps "Choose options".
 
 `ProductCoa` is deliberately **not** in those defaults. It draws the product's latest lab report (certificate
 of analysis, `Product.coas`) as one compact `data-sf-part="card"` (purity and amount as centred headline figures, batch and test date as small label-value pairs

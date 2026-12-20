@@ -1,4 +1,4 @@
-import type { Catalog, Category, Product } from '@/types/catalog.ts';
+import type { Catalog, Category, Product, ProductOption } from '@/types/catalog.ts';
 import type { StorefrontSettings } from '@/types/settings.ts';
 
 export const SETTINGS = {
@@ -28,6 +28,16 @@ export const FULL = baseProduct({
   isPreorder: true, preorderEta: Date.UTC(2026, 9, 12, 12), minOrderQuantity: 2, lowStockAlert: true,
 });
 export const MATE = baseProduct({ id: 2, sku: 'NB-TIN-2', name: 'Trail Tin', displayName: 'Trail Tin', price: 14, imageProductId: 2 });
+
+/** A child of parent 100 "Trail Oats"; `size` is the Size dropdown option, `pack` the Pack buttons option. */
+export function variation(id: number, o: { size?: string; pack?: string } & Partial<Product> = {}): Product {
+  const { size, pack, ...rest } = o;
+  const options: ProductOption[] = [];
+  if (size !== undefined) options.push({ typeId: 1, name: 'Size', display: 'dropdown', value: size });
+  if (pack !== undefined) options.push({ typeId: 2, name: 'Pack', display: 'buttons', value: pack });
+  const name = [size, pack].filter(Boolean).join(' ') || String(id);
+  return baseProduct({ id, sku: `NB-OAT-${id}`, name, displayName: `Trail Oats ${name}`, sortOrder: id, parentId: 100, parentName: 'Trail Oats', options, ...rest });
+}
 
 export const catalogOf = (...products: Product[]): Catalog => ({ products, categories: CATEGORIES });
 

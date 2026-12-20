@@ -234,6 +234,8 @@ export interface InstallMocksOptions {
   session?: boolean;
   /** The shop-wide cap on total units per order (`settings.limits.maxOrderUnits`); omitted = the fixture, which carries no `limits`. */
   maxOrderUnits?: number | null;
+  /** `features.variationPicker`: one card per product family, with the option picker on the product page and sheet. Omitted: the fixture (off). */
+  variationPicker?: boolean;
   /** Mutate the settings fixture before it is served (flags, theme, kill switch). */
   tweakSettings?: (settings: StorefrontSettings) => void;
   /** Switch email/phone + password sign-in on (`login.password.available`); an object also sets the reset routes. */
@@ -902,6 +904,8 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
 
   // Only with the option: every other spec's settings (and DOM baselines) stay exactly as they were.
   if (options.support) state.settings = { ...state.settings, support: { enabled: options.support.enabled ?? true } };
+
+  if (options.variationPicker !== undefined) state.settings = { ...state.settings, features: { ...state.settings.features, variationPicker: options.variationPicker } };
 
   options.tweakSettings?.(state.settings);
   options.tweakProfile?.(state.profile);
@@ -1803,5 +1807,33 @@ export async function installMocks(page: Page, options: InstallMocksOptions = {}
       state.disabled = true;
     },
     requests: () => [...state.requests],
+  };
+}
+
+/**
+ * The fixture catalogue plus two product families (invented), for the variation picker:
+ * - Ridge Tea (parent 700): complete, Size (dropdown) × Pack (buttons), ids 201–204. Large + Case of 12 (204) is sold out.
+ * - Lantern Jar (parent 710): incomplete, ids 211–213; Large + Triple does not exist.
+ * Product 101 (Alpine Extract 10ml) stays the plain, unrelated product.
+ */
+export function variationCatalog(): Catalog {
+  const base = read<Catalog>('catalog.json');
+  const template = base.products[0]!;
+  const option = (typeId: number, name: string, display: 'dropdown' | 'buttons', value: string) => ({ typeId, name, display, value });
+  const member = (id: number, parentId: number, parentName: string, name: string, sortOrder: number, price: number, options: Product['options'], extra: Partial<Product> = {}): Product => ({
+    ...template, id, sku: `VAR-${id}`, name, displayName: `${parentName} ${name}`, shortDisplayName: null, description: null, provenance: null,
+    sortOrder, price, pricingTiers: [], upsellProductIds: [], imageProductId: null, parentId, parentName, options, ...extra,
+  });
+  const tea = (id: number, size: string, pack: string, price: number, extra: Partial<Product> = {}) =>
+    member(id, 700, 'Ridge Tea', `${size} ${pack}`, 50 + (id - 201), price, [option(1, 'Size', 'dropdown', size), option(2, 'Pack', 'buttons', pack)], extra);
+  const jar = (id: number, size: string, pack: string, price: number) =>
+    member(id, 710, 'Lantern Jar', `${size} ${pack}`, 60 + (id - 211), price, [option(1, 'Size', 'dropdown', size), option(2, 'Pack', 'buttons', pack)]);
+  return {
+    ...base,
+    products: [
+      ...base.products,
+      tea(201, 'Small', 'Single', 6), tea(202, 'Small', 'Case of 12', 48), tea(203, 'Large', 'Single', 9), tea(204, 'Large', 'Case of 12', 72, { inStock: false }),
+      jar(211, 'Small', 'Single', 14), jar(212, 'Small', 'Triple', 36), jar(213, 'Large', 'Single', 22),
+    ],
   };
 }
