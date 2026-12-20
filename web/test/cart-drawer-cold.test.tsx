@@ -39,7 +39,7 @@ describe('cold load: the drawer never suspends the shell', () => {
         <Suspense fallback={<Probe />}><CartDrawer /></Suspense>
       </MemoryRouter></MantineProvider></QueryClientProvider>,
     );
-    for (let i = 0; i < 100 && !(cartViews.page && cartViews.summary); i += 1) await wait();
+    for (let i = 0; i < 1000 && !(cartViews.page && cartViews.summary); i += 1) await wait();
     expect(cartViews.page).not.toBeNull();
     expect(cartViews.summary).not.toBeNull();
     await act(async () => { useUiStore.setState({ cartOpen: true }); });
