@@ -198,7 +198,7 @@ function RowQuickAdd({ styleAttrs }: PartViewProps) {
   ) : null;
 }
 
-/** The gutter of a folded row: one chevron into the product, same fixed width, never the cart. */
+/** The gutter of a folded row: one chevron into the product, one button wide like a plain row's `+`, never the cart. */
 function RowChoose({ styleAttrs }: PartViewProps) {
   const { product, addCarriesPrice, onSelect } = CardRowFamily.useData();
   const priceHere = usePriceInAddSlot(addCarriesPrice);
@@ -252,9 +252,9 @@ function BuiltInRow({ data }: { data: CardData }) {
 
 /**
  * One line of the manifest: name and code on the left, price in tabular mono, and
- * an action gutter of fixed width on the right. The gutter is the point — a `+`
- * and the quantity stepper occupy exactly the same slot, so the column of prices
- * holds its edge whether the cart is empty or full. A published row design (spec §6)
+ * an action gutter on the right. The gutter is as wide as its control: one button for a `+` or a
+ * folded row's chevron, so those prices share an edge right beside it; the quantity stepper is wider
+ * and moves its own row's price left. A published row design (spec §6)
  * rearranges the same views.
  */
 export function ProductRow(props: ProductRowProps) {
