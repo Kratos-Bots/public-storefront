@@ -33,7 +33,11 @@ vi.mock('@/features/catalog/use-catalog.ts', () => ({
   }),
 }));
 
-import { ProductDetailPage } from '@/features/catalog/ProductDetailPage.tsx';
+import { ProductDetailPage, PAGE_VIEWS } from '@/features/catalog/ProductDetailPage.tsx';
+import { BuilderModeProvider } from '@/builder/mode.ts';
+import type { ProductSlots } from '@/builder/families.ts';
+import { fixedSlot } from '@/builder/parts.ts';
+import type { ComponentData } from '@/builder/types.ts';
 
 function product(overrides: Partial<Product> = {}): Product {
   return {
@@ -60,20 +64,59 @@ function mount(p: Product) {
 
 afterEach(() => cleanup());
 
+/** A document whose media slot holds `types`, each drawn as the part `view` (the gallery's real view, or a stand-in). */
+function mediaSlots(types: string[]): ProductSlots {
+  const items = types.map((type, i) => ({ type, props: { id: `${type}-${i}` } }) as unknown as ComponentData);
+  const part = (type: string) => (type === 'ProductGallery' ? <PAGE_VIEWS.ProductGallery props={{}} /> : <aside data-testid="owner-part">{type}</aside>);
+  const none = fixedSlot(null, []);
+  return { top: none, media: fixedSlot(<>{types.map((t, i) => <span key={i}>{part(t)}</span>)}</>, items), main: fixedSlot(<h1>Product</h1>, []), below: none };
+}
+function mountSlots(p: Product, slots: ProductSlots, editing = false) {
+  state.catalog = { products: [p], categories: [] };
+  return render(
+    <MantineProvider env="test">
+      <MemoryRouter initialEntries={[`/p/${p.id}`]}>
+        <BuilderModeProvider value={{ editing, previewAs: null }}>
+          <Routes><Route path="/p/:id" element={<ProductDetailPage slots={slots} />} /></Routes>
+        </BuilderModeProvider>
+      </MemoryRouter>
+    </MantineProvider>,
+  );
+}
+
 describe('ProductDetailPage', () => {
-  it('keeps the media column for an image-less product and fills it with the no-photo plate', () => {
+  it('draws no photo box for an image-less product and lays the page out in one column', () => {
     const { container } = mount(product({ imageProductId: null }));
-    const media = container.querySelector('[class*="media"]')!;
-    expect(media).not.toBeNull();
-    expect(media.querySelector('img')).toBeNull();
-    expect(media.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(container.querySelector('[class*="layoutNoImage"]')).toBeNull();
+    expect(container.querySelector('[class*="media"]')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
+    expect(container.querySelector('[class*="layoutNoImage"]')).not.toBeNull();
   });
 
   it('keeps the media column and the two-up layout for a product with an image', () => {
     const { container } = mount(product({ imageProductId: 9 }));
     expect(container.querySelector('[class*="media"]')).not.toBeNull();
     expect(container.querySelector('[class*="layoutNoImage"]')).toBeNull();
+  });
+});
+
+describe('ProductDetailPage media slot without a photo', () => {
+  it('keeps the column for another part the owner placed in it', () => {
+    const { container, getByTestId } = mountSlots(product({ imageProductId: null }), mediaSlots(['ProductGallery', 'OwnerNote']));
+    expect(getByTestId('owner-part')).toBeInTheDocument();
+    expect(container.querySelector('[class*="layoutNoImage"]')).toBeNull();
+    expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('collapses when the gallery is all the slot holds', () => {
+    const { container } = mountSlots(product({ imageProductId: null }), mediaSlots(['ProductGallery']));
+    expect(container.querySelector('[class*="layoutNoImage"]')).not.toBeNull();
+  });
+
+  it('keeps the plate in the page editor so the part can be selected', () => {
+    const { container } = mountSlots(product({ imageProductId: null }), mediaSlots(['ProductGallery']), true);
+    expect(container.querySelector('[class*="layoutNoImage"]')).toBeNull();
+    expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });
 
@@ -116,17 +159,14 @@ describe('ProductDetailPage lab report placement', () => {
     expect(container.querySelector('[class*="media"]')!.compareDocumentPosition(container.querySelector('#coa-heading')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('puts it under the no-photo plate when the product has no photo, on a wide window', () => {
+  it('follows the details, in one column, when the product has no photo, on a wide window', () => {
     setWide(true);
     const { container } = mount(product({ imageProductId: null, coas: [COA] }));
     expect(heading(container)).toHaveLength(1);
-    const stack = mediaStack(container)!;
-    expect(stack).not.toBeNull();
-    expect(stack.contains(container.querySelector('#coa-heading'))).toBe(true);
-    expect(stack.querySelector('img')).toBeNull();
-    const plate = stack.querySelector('svg[aria-hidden="true"]')!;
-    expect(plate).not.toBeNull();
-    expect(plate.compareDocumentPosition(container.querySelector('#coa-heading')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mediaStack(container)).toBeNull();
+    expect(container.querySelector('[class*="layoutNoImage"]')).not.toBeNull();
+    expect(container.querySelector('#coa-heading')!.closest('[class*="detail"]')).not.toBeNull();
+    expect(container.querySelector('svg[aria-hidden="true"][fill="none"]')).not.toBeNull(); // the report's own icon, not a photo plate
   });
 
   it('adds nothing for a product without a report', () => {
