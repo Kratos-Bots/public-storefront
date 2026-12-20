@@ -263,13 +263,21 @@ describe('arrangement', () => {
     expect(container.querySelector(`.${classes.media}`)).not.toBeNull();
     expect(container.querySelector(`.${classes.layout}`)!.className).not.toContain(classes.layoutNoImage);
   });
-  it('a gallery without a photo keeps the media column and shows the no-photo plate', async () => {
+  it('a gallery without a photo draws nothing and drops the media column', async () => {
     setup(false);
     const { container } = renderDoc(guarded(slotDoc({ ...base, media: [p('ProductGallery')] })));
     await screen.findByRole('heading', { level: 1 });
+    expect(container.querySelector(`.${classes.media}`)).toBeNull();
+    expect(container.querySelector('svg[aria-hidden]')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector(`.${classes.layout}`)!.className).toContain(classes.layoutNoImage);
+  });
+  it('a gallery without a photo does not hide another part placed beside it in the media slot', async () => {
+    setup(false);
+    const { container } = renderDoc(guarded(slotDoc({ ...base, media: [p('ProductGallery'), richText('<p>Made here</p>')] })));
+    await screen.findByRole('heading', { level: 1 });
     expect(container.querySelector(`.${classes.media}`)).not.toBeNull();
-    expect(container.querySelector(`.${classes.media} svg[aria-hidden]`)).not.toBeNull();
-    expect(container.querySelector(`.${classes.media} img`)).toBeNull();
+    expect(container.querySelector(`.${classes.media}`)!.textContent).toContain('Made here');
     expect(container.querySelector(`.${classes.layout}`)!.className).not.toContain(classes.layoutNoImage);
   });
   it('an empty media slot still drops the media column', async () => {

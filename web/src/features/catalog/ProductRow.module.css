@@ -1,6 +1,7 @@
 /* A line of the manifest, not a card: three columns on one hairline. The gutter is
-   a fixed width so the `+` and the quantity stepper occupy the same slot — the
-   prices stay a column no matter what is in the cart. */
+   as wide as what it holds: one button (`+`, or a folded row's chevron) for every row not
+   in the cart, so those prices share one right edge hugging the button; a row whose stepper is
+   showing is wider (button, count, button) and its price moves left to make room. */
 .row {
   position: relative;
   display: flex;
@@ -151,7 +152,6 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  width: 116px;
 }
 
 /* Ordering paused: the price rides in the gutter where the picker would, centred on the same
@@ -239,10 +239,7 @@
   .row {
     min-height: 52px;
   }
-  /* Fine pointer — the gutter can tighten below the touch minimum. */
-  .gutter {
-    width: 94px;
-  }
+  /* Fine pointer — the buttons can tighten below the touch minimum. */
   .gutterPrice {
     min-height: 34px;
   }

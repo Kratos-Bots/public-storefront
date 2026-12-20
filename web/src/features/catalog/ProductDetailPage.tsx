@@ -27,6 +27,7 @@ import { defaultSlotRenders } from '@/builder/render.tsx';
 import { deriveStockStatus, formatDate, formatMoney } from '@/lib/format.ts';
 import { FADE } from '@/lib/motion.ts';
 import { useCoreOptions } from '@/templates/hooks.ts';
+import { useBuilderMode } from '@/builder/mode.ts';
 import { useText } from '@/text/runtime.tsx';
 import { SwitchBackButton, useNotCarried } from '@/features/warehouses/NotCarried.tsx';
 import classes from '@/features/catalog/ProductDetailPage.module.css';
@@ -40,8 +41,14 @@ const TWO_COLUMNS = '(min-width: 48em)';
 
 const GroupView = makeGroupView(groupClassMap(FADE));
 
+/** The one part the page draws nothing for: a product with no photo has no media to show. */
+const GALLERY_SILENT: ReadonlySet<string> = new Set(['ProductGallery']);
+
 function PageGallery({ styleAttrs }: PartViewProps) {
   const { product } = ProductFamily.useData();
+  const { editing } = useBuilderMode();
+  // No photo, no box. The editor keeps the plate so the part can still be seen and selected.
+  if (product.imageProductId === null && !editing) return null;
   return <ProductImage productId={product.imageProductId} variant="web" alt={product.displayName} eager plate rootAttrs={styleAttrs} />;
 }
 
@@ -218,6 +225,7 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
   // The layout's two columns start at 48em. Resolved synchronously (as CartRoute does) so a desktop visitor never
   // sees the report at the foot of the page for a frame before it moves under the photo.
   const twoColumns = useMediaQuery(TWO_COLUMNS, false, { getInitialValueInEffect: false });
+  const { editing } = useBuilderMode();
 
   // The tab is part of the page: name it after what the shopper is looking at,
   // and hand the shop's own title back when they leave.
@@ -233,8 +241,9 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
   if (query.isPending) return <PageSkeleton inline />;
   if (query.isError || !product || !value) return <NotFound retry={() => void query.refetch()} error={query.error} />;
 
-  // No media column only when the owner left nothing in the slot: an image-less product still shows the gallery's plate.
-  const mediaShows = slotShows(s.media.items, NO_SILENT);
+  // No media column when nothing in the slot will draw: an empty slot, or only the gallery of a product with no photo
+  // (the editor still draws the gallery's plate, so it counts there). Other parts the owner placed keep the column.
+  const mediaShows = slotShows(s.media.items, product.imageProductId === null && !editing ? GALLERY_SILENT : NO_SILENT);
   // Side by side, an automatically placed report goes under the photo so it is in view without scrolling; stacked
   // (a phone) it stays after the details. Either way it renders in exactly one place.
   const twoColumnsWithMedia = twoColumns && mediaShows;
@@ -253,17 +262,17 @@ export function ProductDetailPage({ sections, slots }: { sections?: Partial<Prod
           ) : mediaShows ? (
             s.media({ className: classes.media })
           ) : null}
-          {coaUnderImage ? (
-            s.main({ className: classes.detail })
-          ) : autoCoa || (picker && !twoColumnsWithMedia) ? (
+          {(autoCoa && !coaUnderImage) || picker ? (
             // The owner's parts keep the exact element `s.main({ className })` draws (in the editor that is the
             // DropZone itself, so they stay its direct children), and the report follows in an outer column with
             // the same gap. Only a product that has a report gets this wrapper, and with the option picker on every
-            // product does: the report (or, on a shared link, the catalogue and so the picker) can arrive after the
-            // parts are on screen, and a wrapper that appears then would remount them (the picker loses focus).
+            // product does, in every layout: the report (or, on a shared link, the catalogue and so the picker) can
+            // arrive after the parts are on screen, and choosing another variation can add or drop its photo or
+            // report (which moves the report under the photo, or off it). A wrapper that appears or goes then
+            // would remount the parts (the picker loses focus).
             <div className={classes.detail}>
               {s.main({ className: classes.detail })}
-              {autoCoa ? <PageCoa props={{}} /> : null}
+              {autoCoa && !coaUnderImage ? <PageCoa props={{}} /> : null}
             </div>
           ) : (
             s.main({ className: classes.detail })

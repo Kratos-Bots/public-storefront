@@ -322,6 +322,35 @@ describe('a late lab report', () => {
   });
 });
 
+describe('a variation without a photo', () => {
+  const COA = { id: 1, lab: 'Example Labs', sampleName: null, mgAmount: 10, purity: 99.1, batch: 'B-1', testDate: '12 March 2026', reportUrl: 'https://example.com/r/1', fileKey: null };
+
+  // photo (S) -> no photo (M) -> photo (S): the picker stays the same element, with focus, on a phone and a desktop, with and without a report.
+  it.each([[false, false], [true, false], [false, true], [true, true]])('keeps the picker mounted and focused (wide=%s, report=%s)', async (wide, report) => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: wide && q.includes('48em'), media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      const shaped = (p: Product) => ({ ...p, imageProductId: p.id === 12 ? null : 5, coas: report ? [COA] : undefined });
+      const members = FAMILY.map(shaped);
+      serve(members);
+      page();
+      const select = await screen.findByRole('combobox', { name: 'Size' });
+      expect(document.querySelector('[class*="layoutNoImage"]')).toBeNull();
+      select.focus();
+      fireEvent.change(select, { target: { value: 'm' } });
+      await screen.findByRole('heading', { level: 1, name: 'Trail Oats M Single' });
+      expect(document.querySelector('[class*="layoutNoImage"]')).not.toBeNull();
+      expect(screen.getByRole('combobox', { name: 'Size' })).toBe(select);
+      expect(document.activeElement).toBe(select);
+      fireEvent.change(select, { target: { value: 's' } });
+      await screen.findByRole('heading', { level: 1, name: 'Trail Oats S Single' });
+      expect(document.querySelector('[class*="layoutNoImage"]')).toBeNull();
+      expect(screen.getByRole('combobox', { name: 'Size' })).toBe(select);
+      expect(document.activeElement).toBe(select);
+    } finally { window.matchMedia = real; }
+  });
+});
+
 /** The Sheet's pinned footer around an element: the one that is not the picker's own stack. */
 const pinnedFooter = (el: Element) => el.closest<HTMLElement>('[class*="footer"]:not([class*="footerStack"])')!;
 
