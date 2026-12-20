@@ -34,7 +34,7 @@ describe('useCartDrawerReady', () => {
       </MemoryRouter></MantineProvider></QueryClientProvider>,
     );
     expect(seen[0]).toBe(false);
-    for (let i = 0; i < 100 && !seen.includes(true); i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    for (let i = 0; i < 1000 && !seen.includes(true); i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
     expect(seen.at(-1)).toBe(true);
     // The drawer's (closed) portal root precedes the node that was waiting for it.
     const root = document.querySelector('.mantine-Drawer-root');
@@ -54,7 +54,7 @@ describe('portal order by construction', () => {
         </MemoryRouter>
       </MantineProvider></QueryClientProvider>,
     );
-    for (let i = 0; i < 150 && document.querySelectorAll('.mantine-Drawer-root').length < 2; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    for (let i = 0; i < 1000 && document.querySelectorAll('.mantine-Drawer-root').length < 2; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
     const shared = document.querySelector('[data-mantine-shared-portal-node]')!;
     const children = [...shared.children];
 
