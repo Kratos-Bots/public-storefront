@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { CheckIcon, CopyIcon } from '@/components/icons.tsx';
+import { keepSlashedWords } from '@/components/break-at-slashes.tsx';
 import { useText } from '@/text/runtime.tsx';
 import classes from '@/features/order-status/OrderStatus.module.css';
 
@@ -16,6 +17,8 @@ export interface CopyRowProps {
    * into even lines instead of leaving a short tail. The clipboard and assistive technology still get the raw value.
    */
   groupBy?: number;
+  /** A line under the value. */
+  note?: string;
 }
 
 function groupsOf(value: string, size: number): string[] {
@@ -30,7 +33,7 @@ function groupsOf(value: string, size: number): string[] {
  * the row, so the control is a 44 px target and the value is `user-select: all`
  * for the browsers where the clipboard is unavailable.
  */
-export function CopyRow({ label, value, copyValue, step, groupBy }: CopyRowProps) {
+export function CopyRow({ label, value, copyValue, step, groupBy, note }: CopyRowProps) {
   const { t } = useText();
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
@@ -70,8 +73,9 @@ export function CopyRow({ label, value, copyValue, step, groupBy }: CopyRowProps
             </span>
           </p>
         ) : (
-          <p className={classes.copyValue}>{value}</p>
+          <p className={classes.copyValue}>{keepSlashedWords(value)}</p>
         )}
+        {note ? <p className={classes.txidBlurb}>{note}</p> : null}
       </div>
       <button
         type="button"

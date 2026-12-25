@@ -18,6 +18,7 @@ import { ApiError, errorMessage } from '@/lib/errors.ts';
 import { EmptyState } from '@/components/EmptyState.tsx';
 import { Money } from '@/components/Money.tsx';
 import type { CheckoutInput, CryptoOption, PaymentMethod, Quote } from '@/types/checkout.ts';
+import { findOption } from '@/features/checkout/crypto-groups.ts';
 import {
   DEFAULT_FORM,
   clearPersistedCheckout,
@@ -399,8 +400,7 @@ function CheckoutFlow({ slots }: CheckoutPageProps) {
   const method: PaymentMethod | undefined = paymentMethods?.find(
     (m) => m.method === form.paymentMethod,
   );
-  const combo: CryptoOption | null =
-    method?.cryptoOptions?.find((o) => o.coin === form.coin && o.network === form.network) ?? null;
+  const combo: CryptoOption | null = findOption(method?.cryptoOptions, form.coin, form.network);
   const shippingOption =
     shownQuote?.shippingOptions.find((o) => o.id === form.shippingOptionId) ?? null;
 

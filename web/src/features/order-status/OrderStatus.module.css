@@ -355,7 +355,8 @@
   gap: 0.5rem;
   width: 100%;
   min-height: 52px;
-  padding: 0 1rem;
+  /* A long label (a merged stablecoin option) wraps: keep it off the edges. */
+  padding: 0.6rem 1rem;
   border: 0;
   border-radius: var(--sf-btn-radius);
   background: var(--sf-primary);

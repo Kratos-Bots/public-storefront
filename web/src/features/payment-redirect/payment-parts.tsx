@@ -188,7 +188,7 @@ function ActionsView({ styleAttrs }: PartViewProps) {
     const { accessKey, currency, walletLinks } = crypto;
     const payment: PublicCryptoPayment = {
       paymentId: crypto.paymentId, paymentStatus: 'pending', coin: crypto.coin, network: crypto.network, coinLabel: crypto.coinLabel,
-      networkLabel: crypto.networkLabel, address: crypto.address, coinAmount: crypto.coinAmount, fiatAmount: crypto.fiatAmount,
+      acceptedCoins: crypto.acceptedCoins, coinUnit: crypto.coinUnit, networkLabel: crypto.networkLabel, address: crypto.address, coinAmount: crypto.coinAmount, fiatAmount: crypto.fiatAmount,
       verificationStatus: 'pending', needsAttention: false, txidMasked: null,
     };
     return (

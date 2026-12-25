@@ -591,6 +591,33 @@ describe('CheckoutPage — signed in', () => {
     expect(screen.getByText(/payment method is no longer available/i)).toBeInTheDocument();
   });
 
+  it('restores a saved usdc choice onto the merged stablecoin option and submits its coin', async () => {
+    const usdt = {
+      coin: 'usdt', network: 'polygon', coinLabel: 'Stablecoin (USDT/USDC)', coinUnit: 'USDT/USDC', acceptedCoins: ['usdt', 'usdc'], networkLabel: 'Polygon',
+      feeType: null, feeValue: null, feeRateText: '', feeLabel: '', fee: 0, chargeTotal: 80,
+    };
+    const crypto = { ...makeQuote().paymentMethods[0]!, method: 'crypto', displayName: 'Crypto', type: 'crypto' as const, cryptoOptions: [usdt] };
+    quoteMock.mockResolvedValue(makeQuote({ paymentMethods: [crypto] }));
+    localStorage.setItem('sf-checkout-v1', persistedForm({ paymentMethod: 'crypto', coin: 'usdc', network: 'polygon' }));
+    mount();
+
+    fireEvent.click(continueButton()); // contact -> address
+    fireEvent.click(continueButton()); // address -> shipping
+    await settle();
+    fireEvent.click(screen.getByRole('radio', { name: /Royal Mail Tracked 24/ }));
+    await settle();
+    fireEvent.click(continueButton()); // shipping -> payment
+    await settle();
+    expect(screen.getByRole('radio', { name: /Stablecoin/ })).toBeChecked();
+    fireEvent.click(continueButton()); // payment -> review
+    await settle();
+    fireEvent.click(placeButton());
+    await settle();
+
+    expect(placeOrderMock).toHaveBeenCalledTimes(1);
+    expect(placeOrderMock.mock.calls[0]![0]).toMatchObject({ paymentMethod: 'crypto', coin: 'usdt', network: 'polygon' });
+  });
+
   it('re-enables the submit button three seconds after a 409', async () => {
     placeOrderMock.mockRejectedValueOnce(new ApiError(409, 'Checkout already in progress'));
     mount();

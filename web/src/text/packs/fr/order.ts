@@ -78,6 +78,7 @@ export default {
   "order.crypto.payTitle": "Payer en {coin}",
   "order.crypto.network": "Réseau {network} · {fiat}",
   "order.crypto.amountToSend": "Montant à envoyer",
+  "order.crypto.anyCoin": "Envoyez une seule de ces monnaies. Elles vont toutes à la même adresse.",
   "order.crypto.addressLabel": "Adresse {coin} ({network})",
   "order.crypto.warning": "Envoyez exactement ce montant sur le réseau {network}. Un montant ou un réseau différent peut retarder ou faire perdre votre paiement.",
   "order.crypto.txidLabel": "ID de transaction",

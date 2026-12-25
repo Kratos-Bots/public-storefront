@@ -16,6 +16,8 @@ export interface PlacedCrypto {
   coin: string;
   network: string;
   coinLabel: string;
+  acceptedCoins?: string[] | null;
+  coinUnit?: string;
   networkLabel: string;
   address: string;
   coinAmount: string;
@@ -72,10 +74,11 @@ export function resolveCheckoutOutcome(r: CheckoutResult, loggedIn: boolean, cur
     return { to, state: { transfer: { displayName, amount, instructions, settlementAmount, settlementCurrency, referenceMessage, currency: currency ?? null } } };
   }
   if (r.payment.type === 'crypto') {
-    const { paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks } = r.payment;
+    const { paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks, acceptedCoins, coinUnit } = r.payment;
     const crypto: PlacedCrypto = {
       paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks: walletLinks ?? [],
       accessKey: accessKeyFromPublicUrl(r.publicUrl, r.reference), currency: currency ?? null,
+      ...mergedFields(acceptedCoins, coinUnit),
     };
     return { to, state: { crypto } };
   }
@@ -105,6 +108,15 @@ export function transferFromState(state: unknown): PlacedTransfer | null {
   };
 }
 
+/** A merged option's two extra fields, each left out unless well formed: the screen then shows the plain label. */
+function mergedFields(acceptedCoins: unknown, coinUnit: unknown): Pick<PlacedCrypto, 'acceptedCoins' | 'coinUnit'> {
+  const coins = Array.isArray(acceptedCoins) && acceptedCoins.every((c) => typeof c === 'string' && c) ? (acceptedCoins as string[]) : null;
+  return {
+    ...(coins ? { acceptedCoins: coins } : {}),
+    ...(typeof coinUnit === 'string' && coinUnit ? { coinUnit } : {}),
+  };
+}
+
 /** The crypto payment in an order-placed navigation state, or null when absent or malformed in any way. Wallet links must be web addresses. */
 export function cryptoFromState(state: unknown): PlacedCrypto | null {
   const raw = (state as Partial<OrderPlacedState> | null | undefined)?.crypto as Record<string, unknown> | null | undefined;
@@ -123,5 +135,6 @@ export function cryptoFromState(state: unknown): PlacedCrypto | null {
   return {
     paymentId, coin, network, coinLabel, networkLabel, address, coinAmount, fiatAmount, walletLinks: links,
     accessKey: text(accessKey) ? accessKey : null, currency: typeof currency === 'string' && currency ? currency : null,
+    ...mergedFields(raw.acceptedCoins, raw.coinUnit),
   };
 }

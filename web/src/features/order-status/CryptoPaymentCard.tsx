@@ -4,6 +4,7 @@ import { OrderGoneError, submitOrderCryptoTxid } from '@/api/orders.ts';
 import { AlertIcon, CheckIcon, ClockIcon } from '@/components/icons.tsx';
 import { errorMessage } from '@/lib/errors.ts';
 import { formatCoinAmount, formatMoney } from '@/lib/format.ts';
+import { coinUnitOf } from '@/features/checkout/crypto-groups.ts';
 import { CopyRow } from '@/features/order-status/CopyRow.tsx';
 import { invalidateOrderGone } from '@/features/order-status/order-gone.ts';
 import { orderPaymentKey } from '@/features/order-status/queries.ts';
@@ -81,6 +82,8 @@ export function CryptoPaymentCard({ payment, reference, currency, submitTxid, no
   const masked = submittedTxidMask(payment, submission);
 
   const amount = formatCoinAmount(payment.coinAmount);
+  const unit = coinUnitOf(payment);
+  const anyOfSeveral = (payment.acceptedCoins?.length ?? 0) > 1;
   const pill = state === 'awaiting' ? null : PILL[state];
   const trimmed = txid.trim();
   const valid = trimmed.length >= TXID_MIN && trimmed.length <= TXID_MAX;
@@ -96,7 +99,7 @@ export function CryptoPaymentCard({ payment, reference, currency, submitTxid, no
       <div className={classes.faceHead}>
         <div className={classes.faceHeadBody}>
           <h3 className={classes.faceTitle} tabIndex={-1} data-face-title>
-            {state === 'awaiting' ? t('order.crypto.payTitle', { coin: payment.coinLabel }) : t(TITLE[state])}
+            {state === 'awaiting' ? t('order.crypto.payTitle', { coin: unit }) : t(TITLE[state])}
           </h3>
           <p className={classes.faceLead}>
             {tn('order.crypto.network', {
@@ -116,14 +119,15 @@ export function CryptoPaymentCard({ payment, reference, currency, submitTxid, no
             <CopyRow
               step={1}
               label={t('order.crypto.amountToSend')}
-              value={`${amount} ${payment.coinLabel}`}
+              value={`${amount} ${unit}`}
               copyValue={amount}
+              note={anyOfSeveral ? t('order.crypto.anyCoin') : undefined}
             />
           </li>
           <li className={classes.stepItem}>
             <CopyRow
               step={2}
-              label={t('order.crypto.addressLabel', { coin: payment.coinLabel, network: payment.networkLabel })}
+              label={t('order.crypto.addressLabel', { coin: unit, network: payment.networkLabel })}
               value={payment.address}
               groupBy={4}
             />

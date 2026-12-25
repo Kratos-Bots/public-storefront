@@ -72,6 +72,28 @@ describe('CryptoComboPicker', () => {
   });
 });
 
+describe('the merged stablecoin option', () => {
+  const merged = (network: string, networkLabel: string): CryptoOption => ({
+    ...opt('usdt', network, 'Stablecoin (USDT/USDC/PYUSD)', networkLabel), coinUnit: 'USDT/USDC/PYUSD', acceptedCoins: ['usdt', 'usdc', 'pyusd'],
+  });
+
+  it('shows once per network, under its full name', () => {
+    render(<CryptoComboPicker options={[merged('ethereum', 'Ethereum'), merged('solana', 'Solana')]} value={null} onChange={() => {}} currency="GBP" />);
+    expect(screen.getAllByText('Stablecoin (USDT/USDC/PYUSD)')).toHaveLength(2);
+    // jsdom pads a <wbr> with a space in the accessible name; browsers do not.
+    expect(screen.getByRole('radio', { name: /^Stablecoin \(USDT\/ ?USDC\/ ?PYUSD\) on Solana/ })).toBeTruthy();
+  });
+
+  it('is checked for a remembered member coin, and picks its own coin', () => {
+    const onChange = vi.fn();
+    render(<CryptoComboPicker options={[merged('ethereum', 'Ethereum'), merged('solana', 'Solana')]} value={{ coin: 'usdc', network: 'solana' }} onChange={onChange} currency="GBP" />);
+    const [ethereum, solana] = screen.getAllByRole('radio') as HTMLInputElement[];
+    expect([ethereum!.checked, solana!.checked]).toEqual([false, true]);
+    fireEvent.click(ethereum!);
+    expect(onChange).toHaveBeenCalledWith({ coin: 'usdt', network: 'ethereum' });
+  });
+});
+
 describe('comboPhrase', () => {
   const t = textSnapshot().t;
   it('reads "coin on network", or just the name when they match', () => {

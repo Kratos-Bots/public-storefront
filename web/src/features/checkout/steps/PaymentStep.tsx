@@ -7,6 +7,7 @@ import { methodName } from '@/lib/method-name.ts';
 import { chargedInFor } from '@/lib/charged-in.ts';
 import { formatMoney } from '@/lib/format.ts';
 import { CryptoComboPicker } from '@/features/checkout/CryptoComboPicker.tsx';
+import { findOption } from '@/features/checkout/crypto-groups.ts';
 import { useText } from '@/text/runtime.tsx';
 import { useSettings } from '@/app/settings.ts';
 import fields from '@/features/checkout/Fields.module.css';
@@ -44,7 +45,7 @@ export function PaymentStep({ quote, form, patch, errors, guest, currency, onRet
   const methods = quote?.paymentMethods ?? [];
   const balance = quote?.storeCredit.balance ?? 0;
   const chosen = methods.find((m) => m.method === form.paymentMethod);
-  const chosenCombo = chosen?.cryptoOptions?.find((o) => o.coin === form.coin && o.network === form.network) ?? null;
+  const chosenCombo = findOption(chosen?.cryptoOptions, form.coin, form.network);
   const charged = chargedInFor(chosen, chosenCombo, currency);
   const unavailable = quote?.paymentMethodsUnavailable;
 

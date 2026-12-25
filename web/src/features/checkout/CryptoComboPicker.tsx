@@ -2,7 +2,8 @@ import { useId, useMemo } from 'react';
 import type { CryptoOption } from '@/types/checkout.ts';
 import { formatMoney } from '@/lib/format.ts';
 import { textKey, useText } from '@/text/runtime.tsx';
-import { groupByNetwork, namesNetworkAsCoin } from '@/features/checkout/crypto-groups.ts';
+import { breakAtSlashes } from '@/components/break-at-slashes.tsx';
+import { findOption, groupByNetwork, namesNetworkAsCoin } from '@/features/checkout/crypto-groups.ts';
 import fields from '@/features/checkout/Fields.module.css';
 import classes from '@/features/checkout/CryptoComboPicker.module.css';
 
@@ -32,6 +33,8 @@ export function CryptoComboPicker({ options, value, onChange, currency }: Crypto
 
   if (options.length === 0) return null;
 
+  const chosen = value ? findOption(options, value.coin, value.network) : null;
+
   return (
     <div className={classes.picker}>
       {groups.map((group) => {
@@ -44,19 +47,18 @@ export function CryptoComboPicker({ options, value, onChange, currency }: Crypto
             </p>
             <div className={`${fields.choices} ${classes.list}`}>
               {group.options.map((o) => {
-                const selected = value?.coin === o.coin && value?.network === o.network;
                 return (
                   <label className={fields.choice} key={`${o.coin}:${o.network}`}>
                     <input
                       type="radio"
                       name={name}
-                      checked={selected}
+                      checked={o === chosen}
                       onChange={() => onChange({ coin: o.coin, network: o.network })}
                     />
                     <span className={fields.marker} aria-hidden />
                     <span className={fields.choiceBody}>
                       <span className={classes.nameLine}>
-                        <span className={fields.choiceName}>{o.coinLabel}</span>
+                        <span className={fields.choiceName}>{breakAtSlashes(o.coinLabel)}</span>
                         {/* A real space, so the row's accessible name reads "USDT on Polygon". */}{' '}
                         <span className={classes.network} data-sf-part="crypto-network-tag">
                           {namesNetworkAsCoin(o)

@@ -70,7 +70,11 @@ export interface PublicCryptoPayment {
   paymentStatus: string | null; // 'pending' | 'completed' | 'cancelled' | 'failed' | ...
   coin: string;
   network: string;
-  coinLabel: string; // e.g. 'USDT'
+  coinLabel: string; // e.g. 'USDT', or 'Stablecoin (USDT/USDC)' for a merged option
+  /** Every coin this option takes. Absent or null: `coin` alone (BTC, LTC, or an older backend). */
+  acceptedCoins?: string[] | null;
+  /** Short form of `coinLabel`, for beside an amount: "USDT/USDC". Absent on an older backend. */
+  coinUnit?: string;
   networkLabel: string; // e.g. 'Polygon'
   address: string; // static deposit address
   coinAmount: string | number; // exact amount to send, already display-rounded
@@ -134,7 +138,7 @@ export interface PublicOrder {
 export type CryptoTxidVerification = 'confirmed' | 'checking' | 'needs_review';
 export interface SelectPaymentResult {
   paymentId: number; method: string; kind: 'gateway' | 'crypto' | 'other'; status: string; checkoutUrl: string | null;
-  crypto: { coin: string; network: string; coinLabel: string; networkLabel: string; address: string; coinAmount: string; fiatAmount: number; verificationStatus: string } | null;
+  crypto: { coin: string; acceptedCoins?: string[] | null; coinUnit?: string; network: string; coinLabel: string; networkLabel: string; address: string; coinAmount: string; fiatAmount: number; verificationStatus: string } | null;
   /** A manual bank payment (`kind: 'other'`) only; null/absent otherwise. */
   instructions?: Record<string, string> | null;
   referenceMessage?: string | null;
