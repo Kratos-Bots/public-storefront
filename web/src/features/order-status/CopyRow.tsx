@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { CheckIcon, CopyIcon } from '@/components/icons.tsx';
-import { breakAtSlashes } from '@/components/break-at-slashes.tsx';
+import { keepSlashedWords } from '@/components/break-at-slashes.tsx';
 import { useText } from '@/text/runtime.tsx';
 import classes from '@/features/order-status/OrderStatus.module.css';
 
@@ -73,7 +73,7 @@ export function CopyRow({ label, value, copyValue, step, groupBy, note }: CopyRo
             </span>
           </p>
         ) : (
-          <p className={classes.copyValue}>{breakAtSlashes(value)}</p>
+          <p className={classes.copyValue}>{keepSlashedWords(value)}</p>
         )}
         {note ? <p className={classes.txidBlurb}>{note}</p> : null}
       </div>

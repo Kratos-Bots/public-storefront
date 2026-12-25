@@ -14,3 +14,17 @@ export function breakAtSlashes(text: string): ReactNode {
     </Fragment>
   ));
 }
+
+/**
+ * The same, and each slashed word ("USDT/USDC/PYUSD") moves to the next line whole, so "50.25 USDT/USDC/PYUSD"
+ * breaks after the number. It still breaks at a slash where one line cannot hold it.
+ */
+export function keepSlashedWords(text: string): ReactNode {
+  if (!text.includes('/')) return text;
+  return text.split(' ').map((word, i) => (
+    <Fragment key={i}>
+      {i > 0 ? ' ' : null}
+      {word.includes('/') ? <span style={{ display: 'inline-block' }}>{breakAtSlashes(word)}</span> : word}
+    </Fragment>
+  ));
+}

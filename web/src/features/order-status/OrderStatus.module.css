@@ -283,8 +283,6 @@
   line-height: 1.45;
   color: var(--sf-text);
   overflow-wrap: anywhere;
-  /* "50.25" on one line and "USDT/USDC/PYUSD" on the next, rather than the last coin alone. */
-  text-wrap: balance;
   user-select: all;
 }
 

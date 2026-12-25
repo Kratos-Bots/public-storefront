@@ -198,7 +198,7 @@ export function fixtureOrderDetails(now: Date): Record<OrderStateId, OrderDetail
   return {
     'awaiting-payment': unpaid,
     'hosted-open': { ...unpaid, payments: [attempt('card', 'Card payment')] },
-    'crypto-waiting': { ...unpaid, payments: [attempt('crypto-usdt-polygon', 'USDT on Polygon')] },
+    'crypto-waiting': { ...unpaid, payments: [attempt('crypto-usdt-polygon', 'Stablecoin (USDT/USDC) on Polygon')] },
     shipped: { ...FIXTURE_ORDER_DETAIL, shippingAddress, canCancel: false, cancelBlockedBy: 'paid' },
     collection: {
       ...FIXTURE_ORDER_DETAIL, servicePoint: FIXTURE_POINT, canCancel: false, cancelBlockedBy: 'paid',
