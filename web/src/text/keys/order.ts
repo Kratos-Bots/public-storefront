@@ -93,6 +93,7 @@ export default defineTextArea('order', {
   'crypto.payTitle': { en: 'Pay with {coin}', max: 80 },
   'crypto.network': { en: '{network} network · {fiat}', max: 120 },
   'crypto.amountToSend': { en: 'Amount to send', max: 40 },
+  'crypto.anyCoin': { en: 'Send any one of these coins. They all go to the same address.', max: 160 },
   'crypto.addressLabel': { en: '{coin} address ({network})', max: 80 },
   'crypto.warning': { en: 'Send exactly this amount on the {network} network. A different amount or network can delay or lose your payment.', max: 300 },
   'crypto.txidLabel': { en: 'Transaction ID', max: 40 },

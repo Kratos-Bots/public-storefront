@@ -22,7 +22,7 @@ export const FIXTURE_TRANSFER: PlacedTransfer = {
   instructions: { 'Account name': 'Example Trading Ltd', 'Sort code': '04-00-04', 'Account number': '12345678' },
 };
 export const FIXTURE_CRYPTO: PlacedCrypto = {
-  paymentId: 900401, coin: 'usdt', network: 'polygon', coinLabel: 'USDT', networkLabel: 'Polygon', address: '0x0000000000000000000000000000000000fa4e01',
+  paymentId: 900401, coin: 'usdt', network: 'polygon', coinLabel: 'Stablecoin (USDT/USDC)', coinUnit: 'USDT/USDC', acceptedCoins: ['usdt', 'usdc'], networkLabel: 'Polygon', address: '0x0000000000000000000000000000000000fa4e01',
   coinAmount: '46.03', fiatAmount: 46.03, currency: 'GBP', accessKey: 'fixture-access-key', walletLinks: [],
 };
 export const FIXTURE_CHECKOUT_URL = `https://shop.example/pay/${FIXTURE_ORDER_REF}`;
@@ -170,7 +170,7 @@ export function fixtureOrderStates(now: Date): Record<OrderStateId, PublicOrder>
     'crypto-waiting': {
       ...FIXTURE_AWAITING,
       cryptoPayments: [{
-        paymentId: 900302, paymentStatus: 'pending', coin: 'usdt', network: 'polygon', coinLabel: 'USDT', networkLabel: 'Polygon',
+        paymentId: 900302, paymentStatus: 'pending', coin: 'usdt', network: 'polygon', coinLabel: 'Stablecoin (USDT/USDC)', coinUnit: 'USDT/USDC', acceptedCoins: ['usdt', 'usdc'], networkLabel: 'Polygon',
         address: '0xNB0977000000000000000000000000000000EXAMPLE', coinAmount: '64.90', fiatAmount: 64.9,
         verificationStatus: 'pending', needsAttention: false, txidMasked: null,
       }],

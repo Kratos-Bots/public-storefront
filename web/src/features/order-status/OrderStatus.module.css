@@ -283,6 +283,8 @@
   line-height: 1.45;
   color: var(--sf-text);
   overflow-wrap: anywhere;
+  /* "50.25" on one line and "USDT/USDC/PYUSD" on the next, rather than the last coin alone. */
+  text-wrap: balance;
   user-select: all;
 }
 
@@ -355,7 +357,8 @@
   gap: 0.5rem;
   width: 100%;
   min-height: 52px;
-  padding: 0 1rem;
+  /* A long label (a merged stablecoin option) wraps: keep it off the edges. */
+  padding: 0.6rem 1rem;
   border: 0;
   border-radius: var(--sf-btn-radius);
   background: var(--sf-primary);

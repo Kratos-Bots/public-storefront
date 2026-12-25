@@ -92,6 +92,34 @@ describe('the grouped wallet address', () => {
   });
 });
 
+describe('a merged stablecoin payment', () => {
+  const merged: PublicCryptoPayment = {
+    ...payment, coinAmount: '50.25', coinLabel: 'Stablecoin (USDT/USDC/PYUSD)', coinUnit: 'USDT/USDC/PYUSD', acceptedCoins: ['usdt', 'usdc', 'pyusd'],
+  };
+  const mount = (p: PublicCryptoPayment) => render(shell(<CryptoPaymentCard payment={p} reference="K4M2QP" currency="GBP" />));
+  const HINT = 'Send any one of these coins. They all go to the same address.';
+
+  it('states the amount and address with the short unit and copies the number alone', async () => {
+    const { container } = mount(merged);
+    expect(screen.getByRole('heading', { name: 'Pay with USDT/USDC/PYUSD' })).toBeTruthy();
+    expect([...container.querySelectorAll('p[class*="copyValue"]')][0]!.textContent).toBe('50.25 USDT/USDC/PYUSD');
+    expect(screen.getByText('USDT/USDC/PYUSD address (Polygon)')).toBeTruthy();
+    expect(screen.getByText(HINT)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy amount to send' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('50.25'));
+  });
+
+  it('says nothing about other coins for a single coin or an older backend', () => {
+    mount({ ...merged, coinLabel: 'Stablecoin (PYUSD)', coinUnit: 'PYUSD', acceptedCoins: ['pyusd'] });
+    expect(screen.queryByText(HINT)).toBeNull();
+    cleanup();
+    const { container } = mount(payment);
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Pay with USDT' })).toBeTruthy();
+    expect([...container.querySelectorAll('p[class*="copyValue"]')][0]!.textContent).toBe('46.03 USDT');
+  });
+});
+
 describe('the crypto steps', () => {
   const mount = () => render(shell(<CryptoPaymentCard payment={payment} reference="K4M2QP" currency="GBP" />));
 

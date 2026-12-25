@@ -57,6 +57,18 @@ describe('resolveCheckoutOutcome', () => {
   it('guest, crypto, no public link: still carried, with no access key', () => {
     expect(resolveCheckoutOutcome(result(crypto, { publicUrl: null }), false).state).toMatchObject({ crypto: { accessKey: null, currency: null } });
   });
+  const mergedFields = { coinUnit: 'USDT/USDC', acceptedCoins: ['usdt', 'usdc'] };
+  it('guest, crypto: the merged option\'s fields reach the order-placed screen', () => {
+    const { state } = resolveCheckoutOutcome(result({ ...crypto, ...mergedFields }), false);
+    expect(cryptoFromState(state)).toMatchObject(mergedFields);
+  });
+  it.each([['not a list', 'usdt'], ['a non-string entry', ['usdt', 5]], ['an empty string', ['']]])('drops a malformed acceptedCoins (%s), keeping the payment', (_name, acceptedCoins) => {
+    const { state } = resolveCheckoutOutcome(result(crypto), false);
+    const read = cryptoFromState({ crypto: { ...state!.crypto, acceptedCoins, coinUnit: 7 } });
+    expect(read).toMatchObject({ paymentId: 7, coinLabel: 'USDT' });
+    expect(read).not.toHaveProperty('acceptedCoins');
+    expect(read).not.toHaveProperty('coinUnit');
+  });
   it('signed in, crypto: unchanged, the account order page', () => {
     expect(resolveCheckoutOutcome(result(crypto), true)).toEqual({ to: '/account/orders/K4M2QP' });
   });

@@ -76,6 +76,7 @@ export default {
   'crypto.payTitle': 'Crypto card heading before paying; {coin} is the coin',
   'crypto.network': "Line under the crypto card heading; {network} is the network, {fiat} the amount in the shop's currency",
   'crypto.amountToSend': 'Label of the copyable amount (crypto and bank transfer)',
+  'crypto.anyCoin': 'Under the amount on the crypto card, when the option accepts several stablecoins',
   'crypto.addressLabel': 'Label of the copyable deposit address',
   'crypto.warning': 'Warning on the crypto card before paying; {network} is the network',
   'crypto.txidLabel': 'Label of the transaction ID field and of the submitted ID',
