@@ -27,7 +27,7 @@ import {
 import type { PaymentMethod } from '@/types/checkout.ts';
 import type { PublicOrder, SelectPaymentResult } from '@/types/public-order.ts';
 import { useText, type TextApi } from '@/text/runtime.tsx';
-import { comboPhrase } from '@/features/checkout/crypto-groups.ts';
+import { coinUnitOf, comboPhrase, findOption } from '@/features/checkout/crypto-groups.ts';
 import classes from '@/features/order-status/OrderStatus.module.css';
 
 export interface MethodPickerProps {
@@ -222,7 +222,7 @@ export function MethodPicker({ order, reference }: MethodPickerProps) {
                     currency={order.currency}
                   />
                   {(() => {
-                    const picked = combos.find((o) => o.coin === combo?.coin && o.network === combo?.network) ?? null;
+                    const picked = combo ? findOption(combos, combo.coin, combo.network) : null;
                     const charged = chargedInFor(method, picked, order.currency);
                     return charged ? (
                       <p className={classes.txidBlurb} data-testid="charged-in">
@@ -280,10 +280,10 @@ export function MethodPicker({ order, reference }: MethodPickerProps) {
   );
 }
 
-/** The chosen combo, named the way the picker rows name it. */
+/** The chosen combo for the Pay button: the short unit, so a merged option's button stays readable. */
 function comboLabel(t: TextApi['t'], options: PaymentMethod['cryptoOptions'], combo: CryptoCombo): string {
-  const match = (options ?? []).find((o) => o.coin === combo.coin && o.network === combo.network);
-  return match ? comboPhrase(t, match) : combo.coin.toUpperCase();
+  const match = findOption(options, combo.coin, combo.network);
+  return match ? comboPhrase(t, match, coinUnitOf(match)) : combo.coin.toUpperCase();
 }
 
 const activeOf = (order: PublicOrder, method: PaymentMethod) => {

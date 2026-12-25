@@ -9,7 +9,12 @@ export interface QuoteCoupon { code: string; discountAmount: number; shippingDis
 export interface ShippingOption { id: number; name: string; courier: string | null; price: number; freeShipping: boolean }
 export interface CryptoOption { coin: string; network: string; coinLabel: string; networkLabel: string; feeType: string | null; feeValue: number | null; feeRateText: string; feeLabel: string; fee: number; chargeTotal: number;
   /** Partner scope only: what the shopper is charged, in the partner's currency. Absent in shop scope and on an older backend. */
-  chargeCurrency?: string; settlementTotal?: number }
+  chargeCurrency?: string; settlementTotal?: number;
+  /** Every coin this option takes. Absent or null: `coin` alone (BTC, LTC, or an older backend). */
+  acceptedCoins?: string[] | null;
+  /** Short form of `coinLabel`, for beside an amount: "USDT/USDC". Absent on an older backend. */
+  coinUnit?: string;
+}
 export interface PaymentMethod {
   /** Sent for older builds; not read. */
   slot?: 'card' | 'crypto' | 'manual';
@@ -53,7 +58,7 @@ export type CheckoutPayment =
   | { type: 'none' }
   | { type: 'checkout_url'; paymentId: number; method: string; amount: number; url: string; settlementAmount?: number | null; settlementCurrency?: string | null }
   | { type: 'manual'; paymentId: number; method: string; displayName: string; amount: number; instructions: Record<string, string>; settlementAmount?: number | null; settlementCurrency?: string | null; referenceMessage?: string | null }
-  | { type: 'crypto'; paymentId: number; method: string; coin: string; network: string; coinLabel: string; networkLabel: string; address: string; coinAmount: string; fiatAmount: number; qrData: string; walletLinks: Array<{ label: string; url: string }>; settlementAmount?: number | null; settlementCurrency?: string | null }
+  | { type: 'crypto'; paymentId: number; method: string; coin: string; network: string; coinLabel: string; networkLabel: string; address: string; coinAmount: string; fiatAmount: number; qrData: string; walletLinks: Array<{ label: string; url: string }>; settlementAmount?: number | null; settlementCurrency?: string | null; acceptedCoins?: string[] | null; coinUnit?: string }
   /** The payment is being created with a dropship partner; the order's payment view carries `partnerPending` until it exists. */
   | { type: 'partner_pending'; method: string; coin?: string; network?: string };
 export interface CheckoutResult {

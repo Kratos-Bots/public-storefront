@@ -81,3 +81,8 @@
   font-variant-numeric: tabular-nums;
   color: var(--sf-success);
 }
+
+/* A merged option's name is long: balance it so the coins stay together where they fit. */
+.nameLine > :first-child {
+  text-wrap: balance;
+}
